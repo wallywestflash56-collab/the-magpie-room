@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#0c0706" /><meta name="mobile-web-app-capable" content="yes" /><meta name="apple-mobile-web-app-capable" content="yes" /><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" /><meta name="apple-mobile-web-app-title" content="Magpie Room" /><meta name="format-detection" content="telephone=no" />
+<link rel="manifest" href="/manifest.webmanifest" />
+<link rel="apple-touch-icon" href="/icon-180.png" />
+<title>The Magpie Room</title>
+<meta name="description" content="A tiny first-person casino in 3D with play money: blackjack, roulette, baccarat, slot machines, a bartender with a trick for every drink, and Lucille, who might lend you money if you beg." />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='15' fill='%238e1f22'/><circle cx='16' cy='16' r='9' fill='%23f0e2c4'/></svg>" />
+</head>
+<body data-mode="title">
+<canvas id="c" aria-label="First-person view of a small vintage casino"></canvas>
+<div id="cross"></div><div id="stick" aria-hidden="true"><i></i></div><button id="prompt" tabindex="-1"></button><div id="tip"></div>
+<div id="cap" role="status"></div><div id="toast" role="alert"></div>
+<div id="hud"><div id="purse"><span id="bankl">Bankroll</span><strong id="bank">$0</strong><span id="inhand" hidden></span><div id="deltas"></div></div><div id="last"></div><p id="broke" hidden>You’re out of chips. Try Lucille at the cashier’s window, past the baccarat table.</p></div>
+<div id="side"><button id="leave" hidden>Leave<kbd>E</kbd></button><button id="snd" class="snd" aria-pressed="true">Sound on</button><button id="pauseb">Pause<kbd>Esc</kbd></button></div>
+<div id="panel"></div>
+<main id="title">
+  <h1>The Magpie Room</h1>
+  <p class="sub">Blackjack, roulette, baccarat, four slot machines, a proper bar and a cashier who takes some persuading.</p>
+  <p id="load">Opening up</p>
+  <button id="start" hidden>Come in</button>
+  <dl class="byhand"><div><dt>Tap a table</dt><dd>walk over and sit down</dd></div><div><dt class="walkside"></dt><dd>walk</dd></div><div><dt class="lookside"></dt><dd>look around</dd></div><div><dt>Two fingers</dt><dd>zoom at a table</dd></div></dl>
+  <dl class="bykey"><div><dt>W A S D</dt><dd>walk</dd></div><div><dt>Mouse</dt><dd>look, or drag</dd></div><div><dt>E</dt><dd>sit down, get up</dd></div><div><dt>Esc</dt><dd>pause</dd></div><div><dt>M</dt><dd>sound</dd></div></dl>
+  <p class="fine">Play money only.<span class="byhand"> Turn the phone sideways to see more of the room.</span></p>
+</main>
+<dialog id="pause" aria-labelledby="pauset">
+  <h2 id="pauset">Paused</h2>
+  <button id="resume">Keep playing</button>
+  <div class="groups"><section>
+  <h3>Sound and <span class="bykey">mouse</span><span class="byhand">touch</span></h3>
+  <div class="sets snds">
+    <label for="v-music">Music</label><input id="v-music" type="range" min="0" max="100" step="5" /><output for="v-music"></output>
+    <label for="v-sfx">Effects</label><input id="v-sfx" type="range" min="0" max="100" step="5" /><output for="v-sfx"></output>
+    <label for="v-look"><span class="bykey">Mouse</span><span class="byhand">Look</span> speed</label><input id="v-look" type="range" min="30" max="200" step="10" /><output for="v-look"></output>
+    <span id="l-hand" class="byhand">Walk with</span><div class="widerow pick byhand" role="radiogroup" aria-labelledby="l-hand"><label><input type="radio" name="hand" value="left" /><b>Left thumb</b></label><label><input type="radio" name="hand" value="right" /><b>Right thumb</b></label></div>
+  </div>
+  <p class="now"><span>On the gramophone</span><strong id="record">Sly Lounge Swing</strong><button id="next">Next record</button></p>
+  </section><section>
+  <h3>Display</h3>
+  <div class="sets">
+    <span id="l-full">Fullscreen</span><div class="widerow"><button id="full" aria-labelledby="l-full full" aria-pressed="false">Off</button><small id="fullnote"></small></div>
+    <span id="l-bars" class="roomy">Side bars</span><div class="widerow pick roomy" role="radiogroup" aria-labelledby="l-bars"><label><input type="radio" name="bars" value="wide" /><b>Wide</b></label><label><input type="radio" name="bars" value="thin" /><b>Thin</b></label><label><input type="radio" name="bars" value="none" /><b>None</b></label><small>in fullscreen</small></div>
+    <label for="v-wide">View angle</label><input id="v-wide" type="range" min="80" max="120" step="5" /><output for="v-wide"></output>
+    <label for="v-bright">Brightness</label><input id="v-bright" type="range" min="60" max="160" step="5" /><output for="v-bright"></output>
+    <span id="l-sharp">Sharpness</span><div class="widerow pick" role="radiogroup" aria-labelledby="l-sharp"><label><input type="radio" name="sharp" value="auto" /><b>Auto</b></label><label><input type="radio" name="sharp" value="low" /><b>Low</b></label><label><input type="radio" name="sharp" value="normal" /><b>Normal</b></label><label><input type="radio" name="sharp" value="high" /><b>High</b></label></div>
+  </div>
+  </section></div>
+  <div class="more"><button class="snd" aria-pressed="true">Sound on</button><button id="normal">Reset display</button><button id="quit">Leave the casino</button></div>
+  <p id="quitnote" hidden>Finish this round before you leave.</p>
+  <dl class="byhand"><div><dt>Tap a table or the floor</dt><dd>walk there</dd></div><div><dt class="walkside"></dt><dd>slide to walk, further to hurry</dd></div><div><dt class="lookside"></dt><dd>look around</dd></div><div><dt>Slide on a table</dt><dd>aim, then lift to bet</dd></div><div><dt>Hold a bet</dt><dd>take a chip back</dd></div><div><dt>Hold the screen</dt><dd>speed up the dealer</dd></div><div><dt>Two fingers</dt><dd>zoom in</dd></div></dl>
+  <dl class="bykey"><div><dt>W A S D</dt><dd>walk</dd></div><div><dt>Shift</dt><dd>hurry along</dd></div><div><dt>E</dt><dd>sit down, get up</dd></div><div><dt>Space</dt><dd>deal, spin, pull; hold to speed up</dd></div><div><dt>M</dt><dd>sound</dd></div><div><dt>Esc or P</dt><dd>pause</dd></div></dl>
+</dialog>
+<div id="dark" role="alert" hidden><h2>The lights went out</h2><p>Your phone or computer needed the memory. Your money is safe.</p><button id="relight">Turn them back on</button></div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

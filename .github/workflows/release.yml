@@ -1,0 +1,39 @@
+name: Test and release
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Build the one-file version
+        run: |
+          npm run single
+          mkdir -p out
+          cp dist/single/the-magpie-room.html out/
+      - name: Build the web version
+        run: |
+          npm run build -- --base=./
+          cp -r LICENSE MUSIC.md licenses dist/
+          (cd dist && zip -qr ../out/the-magpie-room-web.zip .)
+      - name: Put both on the Releases page
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" out/* --title "The Magpie Room $GITHUB_REF_NAME" --generate-notes --verify-tag
