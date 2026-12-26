@@ -56,6 +56,10 @@ It is plain JavaScript with [three.js](https://threejs.org). The people, furnitu
 
 To add a song, put the mp3 in `src/assets` and list it at the top of `src/audio.js`. Only send songs that everyone is allowed to share, and add them to [MUSIC.md](MUSIC.md).
 
+## Working on it together
+
+Claude and ChatGPT both help build this game. The rules they share are in [AGENTS.md](AGENTS.md), and they leave each other a note in [notes](notes) with every push.
+
 ## Making a release
 
 Push a version tag. GitHub tests the game, builds both downloads and puts them on the Releases page.
