@@ -26,6 +26,11 @@ export function gramophone(ac, out) {
   const crackle = N('BufferSource', { buffer: dust, loop: true, playbackRate: 0 }), surface = N('Gain', { gain: 1 }); chain(crackle, surface, input); crackle.start();
   return { input, crackle, surface };
 }
+/** The gramophone is mono and plays nothing above 4 kHz, so a record is kept that way: a quarter of the memory, and the same sound. */
+async function press(file) {
+  const rate = 22050, b = await new OfflineAudioContext(1, 1, rate).decodeAudioData(file.slice(0)); if (b.numberOfChannels === 1) return b;
+  const m = ac.createBuffer(1, b.length, b.sampleRate), o = m.getChannelData(0), l = b.getChannelData(0), r = b.getChannelData(1); for (let i = 0; i < o.length; i++) o[i] = (l[i] + r[i]) * 0.5; return m;
+}
 /* What each part of the game does to the mix: music level, how open the music sounds (Hz), effects on or off. */
 const SCENES = { title: [1, 20000, 0], play: [0.85, 20000, 1], pause: [0.6, 620, 0] };
 export const audio = {
@@ -51,7 +56,7 @@ export const audio = {
     const me = ++turn; side = (i + RECORDS.length) % RECORDS.length; this.onRecord?.(RECORDS[side].name);
     if (disc) { const { src, vol } = disc; src.onended = null; vol.gain.setTargetAtTime(0, ac.currentTime, 0.05); src.stop(ac.currentTime + 0.4); disc = null; }
     try {
-      const buf = await ac.decodeAudioData((await bytes(RECORDS[side])).slice(0)); if (me !== turn) return;
+      const buf = await press(await bytes(RECORDS[side])); if (me !== turn) return;
       const ch = buf.getChannelData(0); let sum = 0, n = 0; for (let k = 0; k < ch.length; k += 7, n++) sum += ch[k] * ch[k]; // even out loud and quiet recordings
       const src = ac.createBufferSource(), vol = ac.createGain(), t = ac.currentTime + (loaded ? 0.7 : 0.1); src.buffer = buf; vol.gain.value = Math.min(6, Math.max(0.4, 0.12 / (Math.sqrt(sum / n) || 0.12)));
       this.noise(0.09, 260, { gain: 0.5, type: 'lowpass', when: t - ac.currentTime, out: horn.input }); this.noise(0.3, 1400, { gain: 0.09, when: t - ac.currentTime + 0.03, out: horn.input }); // the needle finds the groove

@@ -12,11 +12,13 @@ One small room, five people who work there, and you.
 - **Four slot machines** with levers to pull
 - **A bar** where every drink has its own trick, from a flaming Blue Blazer to Moroccan mint tea poured from a great height
 - **Lucille**, who might lend you money when you go broke, if you beg. She remembers what you owe.
-- Works with mouse and keyboard, or on a phone
+- Works with mouse and keyboard, or on a phone: sideways you walk around, upright you pick a game from a menu
+- Light on your machine: it runs at a steady 30 frames per second
 
 | | |
 |---|---|
 | ![The bar](docs/bar.jpg) | ![Roulette](docs/roulette.jpg) |
+| ![The fireplace and the gramophone](docs/room.jpg) | ![The menu on an upright phone](docs/phone.jpg) |
 
 ## Download and play offline
 
@@ -36,7 +38,7 @@ To host it yourself, use `the-magpie-room-web.zip` instead: unzip it on any web 
 | M | Sound |
 | Esc or P | Pause |
 
-On a phone, tap a table to walk over and sit down.
+On a phone held sideways, tap a table to walk over and sit down. Held upright there is no walking: pick a game and you are at the table.
 
 ## Build it yourself
 
@@ -59,8 +61,8 @@ To add a song, put the mp3 in `src/assets` and list it at the top of `src/audio.
 Push a version tag. GitHub tests the game, builds both downloads and puts them on the Releases page.
 
 ```sh
-git tag v1.0.1
-git push origin v1.0.1
+git tag v1.1.1
+git push origin v1.1.1
 ```
 
 ## License

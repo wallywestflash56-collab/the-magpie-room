@@ -11,6 +11,9 @@ export class UI {
     $('pauseb').addEventListener('click', () => this.onPause?.()); $('resume').addEventListener('click', () => this.onResume?.()); $('quit').addEventListener('click', () => this.onQuit?.()); $('next').addEventListener('click', () => this.onNext?.());
     const m = $('pause'); m.addEventListener('cancel', (e) => e.preventDefault()); m.addEventListener('close', () => { if (document.body.dataset.mode !== 'title') document.activeElement?.blur(); this.onResume?.(); }); // a browser may close it by itself
   }
+  /** The menu an upright phone gets instead of walking. list: [{ id, name, line, kind, go }] */
+  lobby(list) { const b = $('cards'); b.replaceChildren(...list.map((c) => { const e = document.createElement('button'); e.className = 'card ' + c.kind; e.innerHTML = `<canvas></canvas><span><strong>${esc(c.name)}</strong>${c.line ? `<em>${esc(c.line)}</em>` : ''}</span>`; e.addEventListener('click', c.go); c.el = e; c.cv = e.firstElementChild; return e; })); }
+  veil(on) { if (on) $('cap').classList.remove('on'); $('veil').classList.toggle('on', on); }
   ready() { $('load').hidden = true; $('start').hidden = false; }
   title() { $('title').classList.remove('gone'); this.mode('title'); this.panel(null); this.prompt(null); this.tip(null); $('cap').classList.remove('on'); $('start').focus(); }
   pause(on, canQuit) { const m = $('pause'); if (on) { $('quit').disabled = !canQuit; $('quitnote').hidden = canQuit; if (!m.open) m.showModal(); $('resume').focus(); } else if (m.open) m.close(); }

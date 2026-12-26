@@ -12,12 +12,11 @@ export function tex(c, { srgb = true, repeat = false, aniso = 8 } = {}) {
   t.anisotropy = aniso;
   return t;
 }
+const grains = new Map();
 function speckle(g, w, h, n, alpha, rnd, light = 255) {
-  for (let i = 0; i < n; i++) {
-    const v = rnd() < 0.5 ? 0 : light;
-    g.fillStyle = `rgba(${v},${v},${v},${rnd() * alpha})`;
-    g.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 1.5, 1 + rnd() * 1.5);
-  }
+  const p = Math.min(0.9, (n * 2.6) / (w * h)), key = [p.toFixed(2), alpha, light].join(); let tile = grains.get(key);
+  if (!tile) { const [c, q] = canvas(256, 256), im = q.createImageData(256, 256); for (let i = 0; i < im.data.length; i += 4) if (rnd() < p) { im.data[i] = im.data[i + 1] = im.data[i + 2] = rnd() < 0.5 ? 0 : light; im.data[i + 3] = rnd() * alpha * 255; } q.putImageData(im, 0, 0); grains.set(key, (tile = c)); }
+  g.save(); g.fillStyle = g.createPattern(tile, 'repeat'); g.fillRect(0, 0, w, h); g.restore();
 }
 
 /** Wood with grain running along U. */
@@ -51,57 +50,36 @@ export function wood(base, dark, seed = 1, planks = 0) {
   return tex(c, { repeat: true });
 }
 
-/** Peacock-fan wallpaper. */
+/** Midnight paper: gold branches, leaves and blossom, and a magpie here and there. The pattern wraps round on every side. */
 export function wallpaper() {
-  const S = 512, [c, g] = canvas(S, S), rnd = seeded(5);
-  g.fillStyle = '#123c3d'; g.fillRect(0, 0, S, S);
-  const fan = (x, y, R) => {
-    g.save(); g.beginPath(); g.arc(x, y, R, Math.PI, TAU); g.closePath(); g.clip();
-    const gr = g.createRadialGradient(x, y, 4, x, y, R);
-    gr.addColorStop(0, '#256062'); gr.addColorStop(1, '#0f3435');
-    g.fillStyle = gr; g.fillRect(x - R, y - R, R * 2, R);
-    g.strokeStyle = '#a98645'; g.lineWidth = 2;
-    for (const k of [0.3, 0.62, 0.94]) { g.beginPath(); g.arc(x, y, R * k, Math.PI, TAU); g.stroke(); }
-    g.lineWidth = 1.5;
-    for (let i = 1; i < 10; i++) {
-      const a = Math.PI + (i * Math.PI) / 10;
-      g.beginPath(); g.moveTo(x + Math.cos(a) * R * 0.3, y + Math.sin(a) * R * 0.3);
-      g.lineTo(x + Math.cos(a) * R * 0.9, y + Math.sin(a) * R * 0.9); g.stroke();
-    }
-    g.fillStyle = '#c29b52';
-    for (let i = 0; i < 9; i++) { const a = Math.PI + ((i + 0.5) * Math.PI) / 9; g.beginPath(); g.arc(x + Math.cos(a) * R * 0.78, y + Math.sin(a) * R * 0.78, 3.4, 0, TAU); g.fill(); }
-    g.restore();
-  };
-  const R = 64;
-  for (let row = 0; row <= 17; row++) for (let i = -1; i <= 5; i++) fan(i * R * 2 + (row % 2 ? R : 0), row * 32, R);
-  speckle(g, S, S, 9000, 0.09, rnd);
-  return tex(c, { repeat: true });
+  const S = 1024, [c, g] = canvas(S, S), rnd = seeded(5); g.fillStyle = '#1a2f55'; g.fillRect(0, 0, S, S);
+  const wrap = (fn) => { for (const x of [-S, 0, S]) for (const y of [-S, 0, S]) { g.save(); g.translate(x, y); fn(); g.restore(); } };
+  wrap(() => { g.strokeStyle = 'rgba(110,150,205,.3)'; g.lineWidth = 2; for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { const x = i * 128 + (j % 2) * 64, y = j * 128; g.beginPath(); g.moveTo(x, y - 60); g.quadraticCurveTo(x + 40, y, x, y + 60); g.quadraticCurveTo(x - 40, y, x, y - 60); g.stroke(); } });
+  const leaf = (x, y, a, l, col) => { g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = col; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(l * 0.5, -l * 0.34, l, 0); g.quadraticCurveTo(l * 0.5, l * 0.34, 0, 0); g.fill(); g.strokeStyle = 'rgba(20,35,63,.55)'; g.lineWidth = 2; g.beginPath(); g.moveTo(4, 0); g.lineTo(l * 0.85, 0); g.stroke(); g.restore(); };
+  const branch = (x0, y0, flip, seed) => { const pts = []; for (let i = 0; i <= 40; i++) { const u = i / 40; pts.push([x0 + flip * Math.sin(u * TAU) * 92, y0 - u * S]); } wrap(() => {
+    const r = seeded(seed); g.lineCap = 'round'; g.strokeStyle = '#a98142'; g.lineWidth = 9; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); g.strokeStyle = '#dcb76c'; g.lineWidth = 2.5; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x - 2, y) : g.moveTo(x - 2, y))); g.stroke();
+    for (let i = 1; i < 40; i++) { const [x, y] = pts[i], s = i % 2 ? 1 : -1, a = -Math.PI / 2 + s * (0.75 + r() * 0.5), l = 46 + r() * 30; leaf(x, y, a, l, ['#2f6f74', '#3f8a86', '#c89b4d', '#245a66'][Math.floor(r() * 4)]); if (i % 7 === 3) { const bx = x + s * 74, by = y - 26; g.strokeStyle = '#a98142'; g.lineWidth = 4; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + s * 40, y, bx, by); g.stroke(); for (let k = 0; k < 6; k++) { const q = (k / 6) * TAU; g.fillStyle = '#e8d4b0'; g.beginPath(); g.ellipse(bx + Math.cos(q) * 13, by + Math.sin(q) * 13, 12, 8, q, 0, TAU); g.fill(); } g.fillStyle = '#c4632f'; g.beginPath(); g.arc(bx, by, 7, 0, TAU); g.fill(); } } }); };
+  branch(256, S, 1, 3); branch(768, S * 1.5, -1, 8);
+  wrap(() => { magpie(g, 430, 292, 104, { body: '#4d6a9c', belly: '#f0e4c8', tail: '#3aa3a6', beak: '#d8a94c' }); g.save(); g.translate(600, 800); g.scale(-1, 1); magpie(g, 0, -8, 104, { body: '#4d6a9c', belly: '#f0e4c8', tail: '#3aa3a6', beak: '#d8a94c' }); g.restore(); g.strokeStyle = '#a98142'; g.lineWidth = 6; g.beginPath(); g.moveTo(340, 385); g.quadraticCurveTo(430, 362, 520, 372); g.moveTo(690, 885); g.quadraticCurveTo(600, 862, 510, 872); g.stroke(); });
+  speckle(g, S, S, 30000, 0.1, rnd); return tex(c, { repeat: true });
 }
 
+/** Deco carpet: sunburst fans in rows, wine and midnight with old gold. */
 export function carpet() {
-  const S = 1024, [c, g] = canvas(S, S), rnd = seeded(9);
-  g.fillStyle = '#571a1f'; g.fillRect(0, 0, S, S);
-  const q = S / 2;
-  const motif = (x, y) => {
-    g.save(); g.translate(x, y);
-    for (let i = 0; i < 8; i++) {
-      g.rotate(TAU / 8);
-      g.fillStyle = i % 2 ? '#174a4a' : '#7d2a2a';
-      g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(56, -92, 0, -176); g.quadraticCurveTo(-56, -92, 0, 0); g.fill();
-      g.strokeStyle = '#bd9250'; g.lineWidth = 5; g.stroke();
-      g.beginPath(); g.moveTo(0, -46); g.lineTo(0, -146); g.lineWidth = 3; g.stroke();
-      g.fillStyle = '#d8b26a'; g.beginPath(); g.arc(0, -196, 8, 0, TAU); g.fill();
-    }
-    g.fillStyle = '#d8b26a'; g.beginPath(); g.arc(0, 0, 30, 0, TAU); g.fill();
-    g.fillStyle = '#571a1f'; g.beginPath(); g.arc(0, 0, 16, 0, TAU); g.fill();
-    g.restore();
+  const S = 1024, [c, g] = canvas(S, S), rnd = seeded(9), R = 256; g.fillStyle = '#3d0f1a'; g.fillRect(0, 0, S, S);
+  const fan = (x, y, n) => {
+    g.save(); g.translate(x, y); const disc = (r, f) => { g.fillStyle = f; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill(); }; disc(R, '#b98d49'); disc(R - 7, '#591723'); disc(R - 24, '#b98d49'); disc(R - 28, n % 2 ? '#17284a' : '#4a1220');
+    for (let i = 0; i < 9; i++) { const a = Math.PI + ((i + 0.5) / 9) * Math.PI; g.save(); g.rotate(a); g.fillStyle = i % 2 ? '#7a2430' : '#8f6a34'; g.beginPath(); g.moveTo(64, 0); g.lineTo(R - 44, -24); g.quadraticCurveTo(R - 28, 0, R - 44, 24); g.fill(); g.strokeStyle = '#c79c57'; g.lineWidth = 3; g.stroke(); g.restore(); }
+    disc(66, '#b98d49'); disc(58, '#17284a'); disc(30, '#c79c57'); disc(20, '#591723'); g.restore();
   };
-  for (const [x, y] of [[0, 0], [S, 0], [0, S], [S, S], [q, q]]) motif(x, y);
-  g.strokeStyle = '#174a4a'; g.lineWidth = 15;
-  const dia = () => { g.beginPath(); g.moveTo(q, 0); g.lineTo(S, q); g.lineTo(q, S); g.lineTo(0, q); g.closePath(); g.stroke(); };
-  dia(); g.strokeStyle = '#bd9250'; g.lineWidth = 3.5; dia();
-  speckle(g, S, S, 70000, 0.16, rnd, 220);
-  return tex(c, { repeat: true, aniso: 16 });
+  for (let row = 0; row <= 10; row++) for (let i = -1; i <= 3; i++) fan(i * 512 + (row % 2 ? 256 : 0), row * 128, row);
+  speckle(g, S, S, 70000, 0.17, rnd, 220); return tex(c, { repeat: true, aniso: 16 });
+}
+
+/** Black-green marble with pale veins. */
+export function marble() {
+  const S = 512, [c, g] = canvas(S, S), r = seeded(21); g.fillStyle = '#1c3a34'; g.fillRect(0, 0, S, S); for (let i = 0; i < 60; i++) { const x = r() * S, y = r() * S, q = g.createRadialGradient(x, y, 0, x, y, 40 + r() * 90); q.addColorStop(0, r() < 0.5 ? 'rgba(52,96,84,.35)' : 'rgba(8,22,20,.4)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, S, S); }
+  for (let i = 0; i < 16; i++) { let x = r() * S, y = r() * S, a = r() * TAU; g.strokeStyle = `rgba(222,226,205,${0.12 + r() * 0.4})`; g.lineWidth = 0.6 + r() * 2; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 26; k++) { a += (r() - 0.5) * 0.9; x += Math.cos(a) * 16; y += Math.sin(a) * 16; g.lineTo(x, y); } g.stroke(); } return tex(c, { repeat: true });
 }
 
 /** Height map of a pressed tin tile. */
@@ -368,7 +346,7 @@ export function portrait() {
     for (let i = 0; i < 4; i++) { g.save(); g.translate(196, 990); g.rotate(-0.5 + i * 0.26); g.fillStyle = '#f3e8cd'; g.strokeStyle = '#6b5a3e'; g.lineWidth = 3; g.beginPath(); g.roundRect(-38, -170, 80, 130, 8); g.fill(); g.stroke(); g.fillStyle = i % 2 ? '#a3232a' : '#17120f'; g.font = '50px Limelight'; g.textAlign = 'center'; g.fillText('♠♥♣♦'[i], 0, -96); g.restore(); } P([[96, 1024], [120, 930, 190, 922], [270, 926, 304, 1024]], '#161c27'); for (let i = 0; i < 4; i++) { g.strokeStyle = '#3e5a74'; g.lineWidth = 6; g.beginPath(); g.moveTo(130 + i * 40, 1020); g.quadraticCurveTo(140 + i * 34, 960, 166 + i * 26, 936); g.stroke(); }
     /* brushwork */
     const src = g.getImageData(0, 0, w, h).data; let s = 7; const r = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
-    for (const [n, L, W, al, lim] of [[5200, 40, 12, 0.5, 0], [9000, 17, 5, 0.6, 1]]) for (let i = 0; i < n; i++) { const x = r() * w, y = r() * h; if (!lim && Math.hypot((x - 440) / 210, (y - 480) / 330) < 1) continue; const p = ((y | 0) * w + (x | 0)) * 4, v = (r() - 0.5) * 26, a = Math.sin(x * 0.007) * 1.4 + Math.cos(y * 0.006) * 1.6 + (r() - 0.5) * 0.7; g.strokeStyle = `rgba(${src[p] + v},${src[p + 1] + v * 0.9},${src[p + 2] + v * 0.75},${al})`; g.lineWidth = W * (0.6 + r() * 0.7); g.lineCap = 'round'; g.beginPath(); g.moveTo(x - (Math.cos(a) * L) / 2, y - (Math.sin(a) * L) / 2); g.lineTo(x + (Math.cos(a) * L) / 2, y + (Math.sin(a) * L) / 2); g.stroke(); }
+    for (const [n, L, W, al, lim] of [[2600, 46, 16, 0.55, 0], [4600, 19, 7, 0.62, 1]]) for (let i = 0; i < n; i++) { const x = r() * w, y = r() * h; if (!lim && Math.hypot((x - 440) / 210, (y - 480) / 330) < 1) continue; const p = ((y | 0) * w + (x | 0)) * 4, v = (r() - 0.5) * 26, a = Math.sin(x * 0.007) * 1.4 + Math.cos(y * 0.006) * 1.6 + (r() - 0.5) * 0.7; g.strokeStyle = `rgba(${src[p] + v},${src[p + 1] + v * 0.9},${src[p + 2] + v * 0.75},${al})`; g.lineWidth = W * (0.6 + r() * 0.7); g.lineCap = 'round'; g.beginPath(); g.moveTo(x - (Math.cos(a) * L) / 2, y - (Math.sin(a) * L) / 2); g.lineTo(x + (Math.cos(a) * L) / 2, y + (Math.sin(a) * L) / 2); g.stroke(); }
     q = g.createRadialGradient(416, 470, 300, 416, 520, 700); q.addColorStop(0, 'rgba(60,32,8,0)'); q.addColorStop(1, 'rgba(18,9,3,.62)'); g.fillStyle = q; g.fillRect(0, 0, w, h);
   });
 }

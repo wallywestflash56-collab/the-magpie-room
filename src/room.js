@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Kit } from './kit.js';
 import { mat, blob, picture } from './materials.js';
 import * as T from './textures.js';
+import { rainyWindow, hearth, chandelier, torchiere, luckySign, beam } from './decor.js';
 import { TAU, seeded } from './util.js';
 
 export const ROOM = { x0: -4.3, x1: 10, z: 3.7, h: 3.1 };
@@ -11,7 +12,7 @@ export const KIOSK = [8.5, -2.62]; // the cashier's counter
 export function buildRoom(scene) {
   const g = new THREE.Group(); scene.add(g);
   const shell = new Kit(), k = new Kit(), { x0: X0, x1: X1, z: Z, h: H } = ROOM, W = X1 - X0, CX = (X0 + X1) / 2;
-  const updates = [], colliders = [];
+  const updates = [], colliders = [], lights = []; const lamp = (x, y, z, c, i, reach, size) => lights.push([x, y, z, c, i, reach, size]);
   const solid = (x, z, w, d) => colliders.push([x - w / 2, z - d / 2, x + w / 2, z + d / 2]);
 
   /* Shell: plank border, inset carpet, wainscot, wallpaper, pressed tin ceiling */
@@ -64,7 +65,7 @@ export function buildRoom(scene) {
       k.cyl(mat.brass, 0.028, 0.018, 0.018, s * 0.12, 0.016, 0.1);
     }
   });
-  for (const [x, z, r] of [[X0, -1.75, Math.PI / 2], [X0, 2.25, Math.PI / 2], [X1, -2.15, -Math.PI / 2], [X1, 2.05, -Math.PI / 2], [-1.6, Z, Math.PI], [2.75, Z, Math.PI], [6.1, Z, Math.PI], [8.1, Z, Math.PI], [SALON - 1.3, -Z, 0], [SALON + 1.3, -Z, 0]]) sconce(x, z, r);
+  for (const [x, z, r] of [[X0, -1.75, Math.PI / 2], [X0, 2.25, Math.PI / 2], [X1, -2.15, -Math.PI / 2], [X1, 2.05, -Math.PI / 2], [-1.6, Z, Math.PI], [2.75, Z, Math.PI], [6.05, Z, Math.PI], [8.15, Z, Math.PI], [SALON - 1.3, -Z, 0], [SALON + 1.3, -Z, 0]]) { sconce(x, z, r); lamp(x + Math.sin(r) * 0.2, 2.1, z + Math.cos(r) * 0.2, '#ffb068', 1.5, 3.4, 0.3); }
 
   /* Posters and frames */
   const frame = (kind, x, y, z, ry, s = 1) => {
@@ -72,7 +73,7 @@ export function buildRoom(scene) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(0.56 * s, 0.8 * s), picture(T.poster(kind)));
     m.position.set(x, y, z).add(new THREE.Vector3(0, 0, 0.012).applyAxisAngle(new THREE.Vector3(0, 1, 0), ry)); m.rotation.y = ry; g.add(m);
   };
-  frame(0, X0 + 0.01, 1.98, 0.5, Math.PI / 2, 1.12); frame(4, 4.3, 1.95, Z - 0.01, Math.PI, 1.1); frame(1, X0 + 0.01, 1.95, -0.85, Math.PI / 2, 0.86); frame(2, 0.3, 1.95, Z - 0.01, Math.PI, 1); frame(3, 1.65, 1.95, Z - 0.01, Math.PI, 1); frame(5, 7.1, 1.95, Z - 0.01, Math.PI, 1.1);
+  frame(0, X0 + 0.01, 1.98, 0.5, Math.PI / 2, 1.12); frame(1, X0 + 0.01, 1.95, -0.85, Math.PI / 2, 0.86); frame(2, X0 + 0.01, 1.95, -2.6, Math.PI / 2, 0.86); frame(5, 3.5, 1.93, Z - 0.01, Math.PI, 0.92); frame(4, 4.3, 1.98, Z - 0.01, Math.PI, 1.12); frame(3, 5.1, 1.93, Z - 0.01, Math.PI, 0.92);
 
   /* Gramophone on a cabinet, south-east corner */
   const gx = X1 - 0.68, gz = Z - 0.68;
@@ -117,8 +118,8 @@ export function buildRoom(scene) {
 
   /* Tufted armchair, side table, fern, coat stand, radiator */
   const chair = (x, z, ry) => { blob(k, x, z, 1.4, 1.4); solid(x, z, 0.85, 0.85); k.at(x, 0, z, ry, () => {
-    k.box(mat.leatherGreen, 0.62, 0.2, 0.62, 0, 0.34, 0.04, { r: 0.07, seg: 4 }); k.box(mat.leatherGreen, 0.86, 0.2, 0.78, 0, 0.22, 0, { r: 0.05, seg: 3 });
-    k.box(mat.leatherGreen, 0.78, 0.68, 0.17, 0, 0.6, -0.31, { r: 0.075, seg: 4, rx: -0.14 }); for (const s of [-1, 1]) { k.box(mat.leatherGreen, 0.15, 0.36, 0.68, s * 0.37, 0.42, 0.02, { r: 0.06, seg: 4 }); k.cyl(mat.leatherGreen, 0.088, 0.088, 0.7, s * 0.38, 0.6, 0.02, { rx: Math.PI / 2 }); k.cyl(mat.brass, 0.05, 0.05, 0.012, s * 0.38, 0.6, 0.375, { rx: Math.PI / 2 }); for (const q of [-1, 1]) k.cyl(mat.walnut, 0.03, 0.02, 0.12, s * 0.36, 0.06, q * 0.31); }
+    k.box(mat.cognac, 0.62, 0.2, 0.62, 0, 0.34, 0.04, { r: 0.07, seg: 4 }); k.box(mat.cognac, 0.86, 0.2, 0.78, 0, 0.22, 0, { r: 0.05, seg: 3 });
+    k.box(mat.cognac, 0.78, 0.68, 0.17, 0, 0.6, -0.31, { r: 0.075, seg: 4, rx: -0.14 }); for (const s of [-1, 1]) { k.box(mat.cognac, 0.15, 0.36, 0.68, s * 0.37, 0.42, 0.02, { r: 0.06, seg: 4 }); k.cyl(mat.cognac, 0.088, 0.088, 0.7, s * 0.38, 0.6, 0.02, { rx: Math.PI / 2 }); k.cyl(mat.brass, 0.05, 0.05, 0.012, s * 0.38, 0.6, 0.375, { rx: Math.PI / 2 }); for (const q of [-1, 1]) k.cyl(mat.walnut, 0.03, 0.02, 0.12, s * 0.36, 0.06, q * 0.31); }
   }); };
   chair(3.5, -Z + 0.62, 0.1);
   /* A place to sit between the wheel and the gramophone: two chairs, a table and a lamp */
@@ -149,6 +150,7 @@ export function buildRoom(scene) {
 
   /* Velvet drapes framing the bar wall and door side */
   const drape = (x, z, w, h, ry) => { const geo = new THREE.PlaneGeometry(w, h, 64, 10), p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const u = p.getX(i) / w + 0.5, v = p.getY(i) / h + 0.5; const tie = 1 - 0.42 * Math.exp(-(((v - 0.38) / 0.16) ** 2)); p.setX(i, (u - 0.5) * w * tie); p.setZ(i, Math.sin(u * 46) * 0.035 * tie + 0.06); } geo.computeVertexNormals(); k.add(mat.velvet, geo, x, h / 2 + 0.02, z, { ry }); };
+  for (const x of [-0.42, 2.26]) drape(x, Z - 0.03, 0.5, 2.66, Math.PI);
   for (const x of [-3.62, 2.6]) { drape(x, -Z + 0.03, 0.7, 2.72, 0); k.torus(mat.brass, 0.22, 0.012, x, 1.05, -Z + 0.1, { rx: Math.PI / 2, s: [1, 0.5, 1] }); }
   k.cyl(mat.brass, 0.018, 0.018, 0.95, -3.62, 2.76, -Z + 0.09, { rz: Math.PI / 2 }); k.cyl(mat.brass, 0.018, 0.018, 0.95, 2.6, 2.76, -Z + 0.09, { rz: Math.PI / 2 });
 
@@ -171,15 +173,27 @@ export function buildRoom(scene) {
     k.box(mat.oak, 0.3, 0.1, 0.22, 0.02, 0.855, 0, { r: 0.01 }); k.box(mat.brass, 0.305, 0.01, 0.225, 0.02, 0.87, 0);
   });
 
+  /* The showpieces, and the light they give */
+  rainyWindow(g, k, updates, 0.92, 1.99, Z, Math.PI); lamp(0.92, 2.0, Z - 0.35, '#7f9cff', 2.4, 3.6, 0.5);
+  hearth(g, k, updates, 7.1, Z, Math.PI); solid(7.1, Z - 0.3, 1.62, 0.6); lamp(7.1, 0.5, Z - 0.5, '#ff8a42', 2.0, 4.2, 0.3);
+  chandelier(k, 4.2, 0, H); lamp(4.2, H - 0.8, 0, '#ffd3a0', 8.5, 7, 0.6);
+  torchiere(k, 4.08, -Z + 0.3); solid(4.08, -Z + 0.3, 0.2, 0.2); lamp(4.08, 1.95, -Z + 0.35, '#ffc27c', 1.7, 3, 0.2);
+  luckySign(g, updates, X1 - 0.06, 2.42, 0.1, -Math.PI / 2); lamp(X1 - 0.35, 2.4, 0.1, '#3fc6d8', 2.0, 3.4, 0.5);
+  /* Bounce and glow: bottles, neon, table tops, the little lamps */
+  lamp(-1.35, 1.75, -3.1, '#ffb25e', 3.4, 3.2, 0.3); lamp(-1.35, 2.75, -3.1, '#ff4a3a', 2.2, 3.6, 0.4); for (const x of [-2.35, -0.95, 0.45]) lamp(x, 2.2, -2.0, '#ffc684', 1.5, 3, 0.15);
+  lamp(-3.1, 1.15, 0.5, '#3f9a68', 0.7, 1.7, 0.4); lamp(0.95, 1.15, 2.8, '#4a7f9e', 0.7, 1.8, 0.4); lamp(SALON, 1.15, -2.7, '#7a56a8', 0.7, 1.8, 0.4);
+  lamp(4.3, 0.95, Z - 0.55, '#ffbd70', 1.3, 2.6, 0.12); lamp(KIOSK[0] + 0.5, 1.98, KIOSK[1] - 0.6, '#ffca85', 1.4, 2.2); lamp(KIOSK[0], 2.3, KIOSK[1] + 0.9, '#ffcf90', 1.6, 2.6, 0.3); for (const z of [-1.07, -0.29, 0.49, 1.27]) lamp(9.1, 1.5, z, '#ffd9a8', 0.75, 2, 0.25);
+  lamp(0.2, 2.3, 0.2, '#ffd9ae', 5.5, 6.5, 0.8); lamp(8.2, 2.3, 0.6, '#ffd2a0', 5, 5, 0.8); lamp(-3.0, 2.3, 0.5, '#ffd9ae', 1.8, 3, 0.4);
+
   /* Ceiling fans and table pendants */
-  for (const fx of [0, 4.2, 8.4]) { k.cyl(mat.brass, 0.018, 0.018, 0.42, fx, H - 0.21, 0); k.lathe(mat.brass, [[0, 0.06], [0.09, 0.05], [0.12, 0], [0.1, -0.06], [0.03, -0.1], [0, -0.1]], fx, H - 0.45, 0);
+  for (const fx of [0, 8.4]) { k.cyl(mat.brass, 0.018, 0.018, 0.42, fx, H - 0.21, 0); k.lathe(mat.brass, [[0, 0.06], [0.09, 0.05], [0.12, 0], [0.1, -0.06], [0.03, -0.1], [0, -0.1]], fx, H - 0.45, 0);
   const fan = new THREE.Group(); fan.position.set(fx, H - 0.45, 0); g.add(fan);
   { const f = new Kit(); for (let i = 0; i < 4; i++) f.at(0, 0, 0, (i * TAU) / 4, () => { f.box(mat.walnut, 0.16, 0.012, 0.68, 0, 0, 0.52, { rz: 0.16, r: 0.005 }); f.box(mat.brass, 0.05, 0.014, 0.16, 0, 0, 0.15); }); f.build(fan, { cast: false }); }
   updates.push((dt) => { fan.rotation.y += dt * (fx ? 1.25 : 1.5); }); }
   const lamps = new Kit(), pendant = (x, z, y, R, m) => {
     lamps.cyl(mat.brass, 0.008, 0.008, H - y - 0.2, x, (H + y + 0.2) / 2, z, { seg: 8 }); lamps.lathe(mat.brass, [[0, 0.05], [0.05, 0.03], [0.06, 0]], x, H - 0.05, z);
     lamps.lathe(m, [[0.05, 0.22], [0.12, 0.2], [R * 0.8, 0.09], [R, 0]], x, y, z, { seg: 40 }); lamps.lathe(mat.glowSoft, [[0.045, 0.21], [0.115, 0.19], [R * 0.79, 0.082], [R * 0.985, 0]], x, y - 0.004, z, { seg: 40 });
-    lamps.torus(mat.brass, R, 0.009, x, y, z, { rx: Math.PI / 2, seg: 48 }); lamps.lathe(mat.brass, [[0, 0.3], [0.03, 0.28], [0.05, 0.22], [0, 0.22]], x, y, z); lamps.ball(mat.glow, 0.05, x, y + 0.08, z);
+    lamps.torus(mat.brass, R, 0.009, x, y, z, { rx: Math.PI / 2, seg: 48 }); lamps.lathe(mat.brass, [[0, 0.3], [0.03, 0.28], [0.05, 0.22], [0, 0.22]], x, y, z); lamps.ball(mat.glow, 0.05, x, y + 0.08, z); beam(g, x, y, z, R, '#ffcf94');
   };
   mat.shade = mat.enamel.clone(); mat.shade.side = THREE.DoubleSide; mat.shade2 = mat.shade.clone(); mat.shade2.color.set('#7c1d22'); mat.shade3 = mat.shade.clone(); mat.shade3.color.set('#5a2a66');
   pendant(-3.0, 0.5, 2.1, 0.3, mat.shade); pendant(1.83, 2.52, 2.2, 0.27, mat.shade2); pendant(0.5, 2.52, 2.2, 0.27, mat.shade2); pendant(SALON - 0.62, -2.5, 2.12, 0.26, mat.shade3); pendant(SALON + 0.62, -2.5, 2.12, 0.26, mat.shade3);
@@ -187,5 +201,5 @@ export function buildRoom(scene) {
   /* Brass rope posts by the door */
   for (const x of [-3.5, -2.0]) { k.lathe(mat.brass, [[0, 0.98], [0.035, 0.95], [0.02, 0.9], [0.028, 0.86], [0.018, 0.84], [0.018, 0.06], [0.13, 0.035], [0.14, 0]], x, 0.012, 2.85); solid(x, 2.85, 0.2, 0.2); blob(k, x, 2.85, 0.5, 0.5); }
   k.build(g); lamps.build(g, { cast: false });
-  return { group: g, colliders, updates, gramophone: new THREE.Vector3(gx, 1.1, gz) };
+  return { lamps: lights, sky: '#8890b4', ground: '#b06a50', group: g, colliders, updates, gramophone: new THREE.Vector3(gx, 1.1, gz) };
 }

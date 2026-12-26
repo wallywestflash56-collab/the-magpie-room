@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import * as T from './textures.js';
+import { lit } from './light.js';
 export const mat = {};
 export function makeMaterials() {
   const std = (o) => new THREE.MeshStandardMaterial(o);
@@ -10,10 +11,10 @@ export function makeMaterials() {
   mat.mahog = tiled(phys({ map: mahogT, roughness: 0.4, clearcoat: 0.75, clearcoatRoughness: 0.18 }), 1.0);
   mat.oak = tiled(std({ map: oakT, roughness: 0.55 }), 0.9);
   mat.floor = tiled(std({ map: floorT, roughness: 0.42 }), 1.15);
-  mat.wall = tiled(std({ map: T.wallpaper(), roughness: 0.72 }), 0.85, false);
+  mat.wall = tiled(std({ map: T.wallpaper(), roughness: 0.7 }), 1.3, false);
   const tinT = T.tin();
-  mat.ceiling = tiled(std({ color: '#b79f78', bumpMap: tinT, bumpScale: 5, roughness: 0.5, metalness: 0.25 }), 0.6, false);
-  mat.carpet = tiled(std({ map: T.carpet(), roughness: 1, envMapIntensity: 0.25 }), 1.2, false);
+  mat.ceiling = tiled(std({ color: '#c9b896', bumpMap: tinT, bumpScale: 5, roughness: 0.5, metalness: 0.25 }), 0.6, false);
+  mat.carpet = tiled(std({ map: T.carpet(), roughness: 1, envMapIntensity: 0.25 }), 1.25, false);
   mat.brass = std({ color: '#d09a45', metalness: 1, roughness: 0.24 });
   mat.brassDull = std({ color: '#a87a38', metalness: 1, roughness: 0.42 });
   mat.chrome = std({ color: '#f4f2ec', metalness: 1, roughness: 0.2, envMapIntensity: 1.7 });
@@ -23,12 +24,16 @@ export function makeMaterials() {
   mat.black = std({ color: '#161211', roughness: 0.4 });
   const tuft = T.tufted();
   mat.leather = std({ color: '#6b1b1d', roughness: 0.42, bumpMap: T.noiseBump(8, 30000), bumpScale: 0.6 });
-  mat.leatherGreen = tiled(std({ color: '#1e4a3a', roughness: 0.4, bumpMap: tuft, bumpScale: 14 }), 0.17, false);
+  mat.crystal = std({ color: '#2e2013', emissive: '#ffa552', emissiveIntensity: 1.05, roughness: 0.35 }); // dark by itself, since its own lamp sits right beside it
+  mat.cognac = tiled(std({ color: '#8c4a24', roughness: 0.42, bumpMap: tuft, bumpScale: 7 }), 0.26, false);
+  mat.gold = std({ color: '#e0a63c', metalness: 1, roughness: 0.22, envMapIntensity: 1.7, emissive: '#7a4a10', emissiveIntensity: 0.35 });
+  mat.soot = std({ color: '#17110e', roughness: 1, envMapIntensity: 0 });
+  mat.ember = std({ color: '#3a0f05', emissive: '#ff4a12', emissiveIntensity: 1.8, roughness: 1 });
   mat.tuftRed = tiled(std({ color: '#7a1f24', roughness: 0.45, bumpMap: tuft, bumpScale: 12 }), 0.16, false);
   mat.cream = std({ color: '#e9dcc0', roughness: 0.5 });
   mat.enamel = phys({ color: '#2d6e69', roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.08 });
   mat.enamelCream = phys({ color: '#eadfc4', roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.08 });
-  mat.velvet = phys({ color: '#5c1419', roughness: 0.95, sheen: 1, sheenColor: '#c2414a', sheenRoughness: 0.4, side: THREE.DoubleSide });
+  mat.velvet = phys({ color: '#0f4a3c', roughness: 0.95, sheen: 1, sheenColor: '#4fae8e', sheenRoughness: 0.4, side: THREE.DoubleSide });
   mat.leaf = std({ color: '#2f5b34', roughness: 0.6, side: THREE.DoubleSide });
   mat.terracotta = std({ color: '#9a4f2f', roughness: 0.8 });
   mat.glow = std({ color: '#ffd59a', emissive: '#ffb45e', emissiveIntensity: 2.2, roughness: 0.6 });
@@ -45,6 +50,6 @@ export function makeMaterials() {
   return mat;
 }
 /** Scale the direct lamp glint on a surface while keeping its room reflection. */
-export const softGlint = (m, k) => { m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n reflectedLight.directSpecular *= ${k.toFixed(2)};\n #ifdef USE_CLEARCOAT\n clearcoatSpecularDirect *= ${k.toFixed(2)};\n #endif`); }; m.customProgramCacheKey = () => 'glint' + k; return m; };
+export const softGlint = (m, k) => { m.onBeforeCompile = (s) => { lit(s); s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n reflectedLight.directSpecular *= ${k.toFixed(2)};\n #ifdef USE_CLEARCOAT\n clearcoatSpecularDirect *= ${k.toFixed(2)};\n #endif`); }; m.customProgramCacheKey = () => 'glint' + k; return m; };
 export const blob = (kit, x, z, w, d) => kit.add(mat.shadow, new THREE.PlaneGeometry(w, d), x, 0.022, z, { rx: -Math.PI / 2 });
 export const picture = (map, o = {}) => new THREE.MeshStandardMaterial({ map, roughness: 0.6, ...o });

@@ -58,3 +58,13 @@ body:has(#pause[open]) :is(#stick, #prompt, #tip) { opacity: 0 !important; point
 
 /* tablets */
 .touch:not(.small) #panel { bottom: calc(var(--sb) + 24px); } .touch:not(.small) .chip { width: 62px; height: 62px; } .touch:not(.small) #stick { bottom: calc(var(--sb) + 130px); left: calc(var(--sl) + 124px); } .touch[data-hand=right]:not(.small) #stick { left: auto; right: calc(var(--sr) + 124px); }
+
+/* ---------- An upright phone: no walking, a menu of tables ---------- */
+.upright, .pickonly .roam, .pickonly .widerow.roam { display: none !important; } .pickonly .upright { display: revert !important; } .pickonly #stick { display: none !important; }
+#veil { position: fixed; inset: 0; background: #0c0706; opacity: 0; pointer-events: none; transition: opacity .32s; } #veil.on { opacity: 1; pointer-events: auto; transition-duration: .2s; }
+#lobby { position: fixed; inset: 0; display: none; overflow-y: auto; touch-action: pan-y; padding: calc(var(--st) + 84px) calc(var(--sr) + 14px) calc(var(--sb) + 18px) calc(var(--sl) + 14px); background: radial-gradient(120% 60% at 50% 0, #1a2f55, #101a33 55%, #0c0f1c); } [data-mode=lobby] #lobby { display: block; animation: rise .3s ease-out; } @keyframes rise { from { opacity: 0; } }
+#lobby h2 { font: 400 34px/1 Limelight, serif; margin: 0 2px 14px; } #lobby p { font-size: 16px; text-align: center; margin-top: 16px; color: #d9cba9; } [data-mode=lobby] #broke, [data-mode=lobby] #last { display: none; }
+#cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; } .card { position: relative; grid-column: span 2; height: clamp(116px, 19.5vh, 190px); padding: 0; border-radius: 8px; overflow: hidden; background: #22120d; color: var(--paper); text-align: left; box-shadow: 0 0 0 1.5px #b98d49, 0 5px 14px #0008; touch-action: pan-y; transition: transform .12s; } .card:active { transform: scale(.97); }
+.card.wide { grid-column: 1 / -1; height: clamp(84px, 13vh, 130px); } .card.slot { grid-column: span 1; height: clamp(104px, 16.5vh, 160px); } .card canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .4s; } .card canvas.on { opacity: 1; }
+.card > span { position: absolute; inset: auto 0 0; padding: 26px 11px 9px; background: linear-gradient(#0c070600, #0c0706e0 62%); } .card strong { display: block; font: 400 21px/1.05 Limelight, serif; } .card em { font-style: normal; font-size: 16px; font-weight: 500; line-height: 1.2; color: #ecd9b0; } .card.slot > span { padding: 22px 5px 7px; } .card.slot strong { font: 600 15px/1.05 var(--sans); text-align: center; }
+.card.call { box-shadow: 0 0 0 3px #ffcf6a, 0 5px 14px #0008; } .card.call em { color: #ffd676; font-weight: 700; }

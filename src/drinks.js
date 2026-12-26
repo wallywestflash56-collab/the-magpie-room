@@ -1,4 +1,5 @@
 /* Four drinks with their own props and their own routine. Mixed into Bar, so `this` is the bar. */
+import { live } from './light.js';
 import * as THREE from 'three';
 import { Kit } from './kit.js';
 import { mat } from './materials.js';
@@ -31,7 +32,7 @@ export const drinks = {
     this.jug = { g: [-0.044, 0.045], lip: [0.037, 0.08], out: new THREE.Vector3(0.8, 0.6, 0) }; this.jug.obj = group(g, (q) => { q.lathe(mat.silver, [[0, 0], [0.032, 0], [0.036, 0.008], [0.036, 0.03], [0.026, 0.056], [0.0275, 0.076], [0.026, 0.076], [0.024, 0.056], [0, 0.05]], 0, 0, 0, { seg: 28 }); q.tube(mat.silver, [[0.02, 0.058, 0], [0.028, 0.068, 0], [0.039, 0.081, 0]], 0.007); q.tube(mat.silver, [[-0.024, 0.068, 0], [-0.05, 0.066, 0], [-0.05, 0.03, 0], [-0.034, 0.02, 0]], 0.0045); }); this.jug.obj.visible = false;
     /* blazer mugs, matches, champagne */
     this.mugs = [0, 1].map(() => { const o = group(g, (q) => { q.lathe(mat.copper, [[0, 0], [0.036, 0], [0.038, 0.005], [0.042, 0.1], [0.039, 0.1], [0.035, 0.01], [0, 0.01]], 0, 0, 0, { seg: 32 }); q.torus(mat.brass, 0.0415, 0.0022, 0, 0.098, 0, { rx: UP }); q.torus(mat.brass, 0.039, 0.0016, 0, 0.018, 0, { rx: UP }); }); o.visible = false; const f = new Flame(o, 0.085); return { obj: o, h: 0.1, grip: 0.05, f }; });
-    this.match = group(g, (q) => { q.box(mat.oak, 0.0022, 0.05, 0.0022, 0, 0.025, 0, { r: 0 }); q.ball(mat.leather, 0.0028, 0, 0.051, 0); }); this.match.visible = false; this.matchF = new Flame(this.match, 0.05); this.fireLight = new THREE.PointLight('#ff8a3c', 0, 3.4, 1.4); this.fireLight.position.set(WORK, CT + 0.3, 0.95); g.add(this.fireLight); this.fire = 0;
+    this.match = group(g, (q) => { q.box(mat.oak, 0.0022, 0.05, 0.0022, 0, 0.025, 0, { r: 0 }); q.ball(mat.leather, 0.0028, 0, 0.051, 0); }); this.match.visible = false; this.matchF = new Flame(this.match, 0.05); this.fire = 0;
     const C = (this.champ = this.bottle(5, '#2d5526', 'brut', [0, 0, 0])); C.obj.visible = false; { const q = new Kit(); q.lathe(mat.brass, [[0.0195, 0.205], [0.0155, 0.25], [0.0152, 0.274], [0.0175, 0.276], [0.0175, 0.286]], 0, 0, 0); q.build(C.obj); } this.cork = group(null, (q) => { q.lathe(mat.oak, [[0, 0], [0.0095, 0.001], [0.0105, 0.022], [0.0165, 0.027], [0.0165, 0.036], [0.01, 0.043], [0, 0.044]], 0, 0, 0, { seg: 16 }); });
   },
   /** Hand key that puts a spouted vessel's lip at `tip`, tilted by `th` (negative pours towards +x). */
@@ -105,7 +106,7 @@ export const drinks = {
   updateDrinks(dt) {
     const t = clock.time; for (const m of this.mugs) m.f.flicker(t); this.matchF.flicker(t + 3); let on = this.mugs.some((m) => m.f.size > 0.01); for (const G of this.glasses) {
       if (G.flame) { G.flame.s.position.y = G.level; G.flame.flicker(t); on ||= G.flame.size > 0.01; } if (G.art) { G.art.position.y = G.level + G.foamH + 0.0003; G.art.visible = G.fill > 0.05; } if (G.hot && G.fill > 0.05) { this.puffT = (this.puffT ?? 0) - dt; if (this.puffT < 0) { this.puffT = 0.22; const p = G.obj.position; this.steam([p.x, p.y + G.G.h * 0.95, p.z], 1, { op: 0.17 }); } } }
-    if (!on) this.fire = Math.max(0, this.fire - dt * 3); this.fireLight.intensity = this.fire * 1.15 * (1 + Math.sin(t * 27) * 0.13 + Math.sin(t * 41) * 0.09);
+    if (!on) this.fire = Math.max(0, this.fire - dt * 3); if (this.fire > 0.01) { live.at.copy(this.w([WORK, CT + 0.3, 0.95])); live.col.set('#ff8a3c').multiplyScalar(this.fire * 1.15 * (1 + Math.sin(t * 27) * 0.13 + Math.sin(t * 41) * 0.09)); }
     if (this.blaze && this.arc && this.flow > 0.1) for (let i = 0; i < 2; i++) { const [a, b, c, e] = this.arc, k = Math.random(), q = 1 - k, p = new THREE.Vector3().addScaledVector(a, q ** 3).addScaledVector(b, 3 * q * q * k).addScaledVector(c, 3 * q * k * k).addScaledVector(e, k ** 3); this.ctx.fx.puff(this.w([p.x, p.y, p.z]), { color: Math.random() < 0.55 ? '#5a8cff' : '#ff9a3c', add: true, size: 0.034, rise: 0.38, life: 0.42, op: 0.85, drift: 0.05 }); }
   },
 };

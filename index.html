@@ -14,7 +14,8 @@
 <canvas id="c" aria-label="First-person view of a small vintage casino"></canvas>
 <div id="cross"></div><div id="stick" aria-hidden="true"><i></i></div><button id="prompt" tabindex="-1"></button><div id="tip"></div>
 <div id="cap" role="status"></div><div id="toast" role="alert"></div>
-<div id="hud"><div id="purse"><span id="bankl">Bankroll</span><strong id="bank">$0</strong><span id="inhand" hidden></span><div id="deltas"></div></div><div id="last"></div><p id="broke" hidden>You’re out of chips. Try Lucille at the cashier’s window, past the baccarat table.</p></div>
+<section id="lobby" aria-label="Where to?"><h2>Where to?</h2><div id="cards"></div><p>Turn your phone sideways to walk around the room.</p></section><div id="veil"></div>
+<div id="hud"><div id="purse"><span id="bankl">Bankroll</span><strong id="bank">$0</strong><span id="inhand" hidden></span><div id="deltas"></div></div><div id="last"></div><p id="broke" hidden>You’re out of chips. Try Lucille at the cashier’s window<span class="roam">, past the baccarat table</span>.</p></div>
 <div id="side"><button id="leave" hidden>Leave<kbd>E</kbd></button><button id="snd" class="snd" aria-pressed="true">Sound on</button><button id="pauseb">Pause<kbd>Esc</kbd></button></div>
 <div id="panel"></div>
 <main id="title">
@@ -22,9 +23,9 @@
   <p class="sub">Blackjack, roulette, baccarat, four slot machines, a proper bar and a cashier who takes some persuading.</p>
   <p id="load">Opening up</p>
   <button id="start" hidden>Come in</button>
-  <dl class="byhand"><div><dt>Tap a table</dt><dd>walk over and sit down</dd></div><div><dt class="walkside"></dt><dd>walk</dd></div><div><dt class="lookside"></dt><dd>look around</dd></div><div><dt>Two fingers</dt><dd>zoom at a table</dd></div></dl>
+  <dl class="byhand"><div class="roam"><dt>Tap a table</dt><dd>walk over and sit down</dd></div><div class="roam"><dt class="walkside"></dt><dd>walk</dd></div><div class="roam"><dt class="lookside"></dt><dd>look around</dd></div><div class="upright"><dt>Pick a game</dt><dd>and you’re at the table</dd></div><div><dt>Two fingers</dt><dd>zoom at a table</dd></div></dl>
   <dl class="bykey"><div><dt>W A S D</dt><dd>walk</dd></div><div><dt>Mouse</dt><dd>look, or drag</dd></div><div><dt>E</dt><dd>sit down, get up</dd></div><div><dt>Esc</dt><dd>pause</dd></div><div><dt>M</dt><dd>sound</dd></div></dl>
-  <p class="fine">Play money only.<span class="byhand"> Turn the phone sideways to see more of the room.</span></p>
+  <p class="fine">Play money only.<span class="upright"> Turn your phone sideways to walk around the room.</span></p>
 </main>
 <dialog id="pause" aria-labelledby="pauset">
   <h2 id="pauset">Paused</h2>
@@ -34,8 +35,8 @@
   <div class="sets snds">
     <label for="v-music">Music</label><input id="v-music" type="range" min="0" max="100" step="5" /><output for="v-music"></output>
     <label for="v-sfx">Effects</label><input id="v-sfx" type="range" min="0" max="100" step="5" /><output for="v-sfx"></output>
-    <label for="v-look"><span class="bykey">Mouse</span><span class="byhand">Look</span> speed</label><input id="v-look" type="range" min="30" max="200" step="10" /><output for="v-look"></output>
-    <span id="l-hand" class="byhand">Walk with</span><div class="widerow pick byhand" role="radiogroup" aria-labelledby="l-hand"><label><input type="radio" name="hand" value="left" /><b>Left thumb</b></label><label><input type="radio" name="hand" value="right" /><b>Right thumb</b></label></div>
+    <label for="v-look" class="roam"><span class="bykey">Mouse</span><span class="byhand">Look</span> speed</label><input id="v-look" class="roam" type="range" min="30" max="200" step="10" /><output for="v-look" class="roam"></output>
+    <span id="l-hand" class="byhand roam">Walk with</span><div class="widerow pick byhand roam" role="radiogroup" aria-labelledby="l-hand"><label><input type="radio" name="hand" value="left" /><b>Left thumb</b></label><label><input type="radio" name="hand" value="right" /><b>Right thumb</b></label></div>
   </div>
   <p class="now"><span>On the gramophone</span><strong id="record">Sly Lounge Swing</strong><button id="next">Next record</button></p>
   </section><section>
@@ -50,7 +51,7 @@
   </section></div>
   <div class="more"><button class="snd" aria-pressed="true">Sound on</button><button id="normal">Reset display</button><button id="quit">Leave the casino</button></div>
   <p id="quitnote" hidden>Finish this round before you leave.</p>
-  <dl class="byhand"><div><dt>Tap a table or the floor</dt><dd>walk there</dd></div><div><dt class="walkside"></dt><dd>slide to walk, further to hurry</dd></div><div><dt class="lookside"></dt><dd>look around</dd></div><div><dt>Slide on a table</dt><dd>aim, then lift to bet</dd></div><div><dt>Hold a bet</dt><dd>take a chip back</dd></div><div><dt>Hold the screen</dt><dd>speed up the dealer</dd></div><div><dt>Two fingers</dt><dd>zoom in</dd></div></dl>
+  <dl class="byhand"><div class="roam"><dt>Tap a table or the floor</dt><dd>walk there</dd></div><div class="roam"><dt class="walkside"></dt><dd>slide to walk, further to hurry</dd></div><div class="roam"><dt class="lookside"></dt><dd>look around</dd></div><div><dt>Slide on a table</dt><dd>aim, then lift to bet</dd></div><div><dt>Hold a bet</dt><dd>take a chip back</dd></div><div><dt>Hold the screen</dt><dd>speed up the dealer</dd></div><div><dt>Two fingers</dt><dd>zoom in</dd></div></dl>
   <dl class="bykey"><div><dt>W A S D</dt><dd>walk</dd></div><div><dt>Shift</dt><dd>hurry along</dd></div><div><dt>E</dt><dd>sit down, get up</dd></div><div><dt>Space</dt><dd>deal, spin, pull; hold to speed up</dd></div><div><dt>M</dt><dd>sound</dd></div><div><dt>Esc or P</dt><dd>pause</dd></div></dl>
 </dialog>
 <div id="dark" role="alert" hidden><h2>The lights went out</h2><p>Your phone or computer needed the memory. Your money is safe.</p><button id="relight">Turn them back on</button></div>

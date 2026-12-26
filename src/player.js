@@ -65,6 +65,8 @@ export class Player {
     const c = this.cam; if (this.mode === 'walk') { const d = c.getWorldDirection(new THREE.Vector3()); ['x', 'y', 'z'].forEach((k, i) => { this.cp[i].x = c.position[k]; this.cp[i].v = 0; this.cl[i].x = c.position[k] + d[k] * 1.2; this.cl[i].v = 0; }); this.fov.x = c.fov; this.mx = this.my = 0; }
     this.mode = 'seat'; this.path = null; if (document.pointerLockElement) document.exitPointerLock(); ['x', 'y', 'z'].forEach((k, i) => { this.cl[i].goal = view.look[k]; }); this.view = view; this.baseFov = fov;
   }
+  /** Be in the seat at once, for a cut in the dark: only a small move forward is left to ease in. */
+  arrive() { this.update(0.001, clock.time); const F = pic.free; [0, 1, 2].forEach((i) => { const c = this.cp[i], l = this.cl[i]; l.x = l.goal; c.x = l.x + (c.goal - l.x) * 1.16; c.v = l.v = 0; }); this.fov.x = this.fov.goal; this.fov.v = 0; if (pic.fit) { this.shift.x = 0.5 - F.x - F.w / 2; this.shift.y = 0.5 - F.y - F.h / 2; } this.update(0.001, clock.time); }
   stand(spot, focus) { const d = this.cam.getWorldDirection(new THREE.Vector3()); this.pos.copy(spot).setY(0); this.yaw = this.ty = Math.atan2(-d.x, -d.z); this.pitch = this.tp = Math.asin(clamp(d.y, -1, 1)); this.ret = { p: this.cam.position.clone(), t: 0, fov: this.cam.fov }; this.vel.set(0, 0, 0); this.mode = 'walk'; this.tp = -0.12; this.unzoom(); }
   update(dt, t) {
     const c = this.cam; this.tipsy = Math.max(0, this.tipsy - dt * 0.0035); const tw = Math.min(1, this.tipsy), wob = Math.sin(t * 0.83) * 0.035 * tw, wob2 = Math.sin(t * 0.61 + 1) * 0.022 * tw;
