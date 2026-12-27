@@ -19,7 +19,7 @@ export class Blackjack {
     this.ctx = ctx; this.name = 'Blackjack'; this.prompt = 'Sit down at blackjack'; const g = (this.group = new THREE.Group()); g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g); g.updateMatrixWorld(true);
     this.seat = { p: [0, 1.62, 1.36], look: [0, 1.15, 0.1] }; this.spot = this.w([0, 0, 1.35]); this.focus = this.w([0, 1, 0.5]); this.fov = 60; this.half = 0.72; this.tall = { p: [0, 1.8, 1.24], look: [0, 1.1, 0.14] };
     this.buildTable(g);
-    const d = (this.dealer = new Character(g, { ...CAST.marguerite, idle: (t, c) => this.idle(t, c) })); d.root.position.set(0, 0, -0.3); d.onSay = (s, n) => { ctx.caption('Marguerite', s, n); audio.talk(s, 1.45); };
+    const d = (this.dealer = new Character(g, { ...CAST.marguerite, idle: (t, c) => this.idle(t, c) })); d.root.position.set(0, 0, -0.3); d.ledge = { y: TY, z: 0.27 }; d.onSay = (s, n) => { ctx.caption('Marguerite', s, n); audio.talk(s, 1.45); };
     this.bet = 0; this.last = 25; this.stake = []; this.hands = []; this.house = []; this.phase = 'bet'; this.shoe = []; this.active = 0; this.idler = new Idler(this, marguerite(TY)); this.discards = 0;
   }
   w(p) { return this.group.localToWorld(new THREE.Vector3(...p)); }

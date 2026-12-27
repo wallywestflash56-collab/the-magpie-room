@@ -5,16 +5,14 @@ export const mat = {};
 export function makeMaterials() {
   const std = (o) => new THREE.MeshStandardMaterial(o);
   const tiled = (m, tile, grain = true) => { m.userData.tile = tile; m.userData.grain = grain; return m; };
-  const walnutT = T.wood('#6d3f22', '#2c150a', 11), mahogT = T.wood('#7c3319', '#30100a', 23), floorT = T.wood('#7a4b29', '#331a0c', 31, 6), oakT = T.wood('#a8713c', '#5b3417', 47);
+  const walnutT = T.wood('#6d3f22', '#331a0d', 11), mahogT = T.wood('#80371d', '#3c150c', 23), oakT = T.wood('#a8713c', '#5b3417', 47), tuft = T.tufted();
   const phys = (o) => new THREE.MeshPhysicalMaterial(o);
   mat.walnut = tiled(std({ map: walnutT, roughness: 0.48, envMapIntensity: 0.8 }), 1.1);
   mat.mahog = tiled(phys({ map: mahogT, roughness: 0.4, clearcoat: 0.75, clearcoatRoughness: 0.18 }), 1.0);
   mat.oak = tiled(std({ map: oakT, roughness: 0.55 }), 0.9);
-  mat.floor = tiled(std({ map: floorT, roughness: 0.42 }), 1.15);
+  mat.floor = std({ map: T.clubFloor(), roughness: 0.34, envMapIntensity: 0.55 });
   mat.wall = tiled(std({ map: T.wallpaper(), roughness: 0.7 }), 1.3, false);
-  const tinT = T.tin();
-  mat.ceiling = tiled(std({ color: '#c9b896', bumpMap: tinT, bumpScale: 5, roughness: 0.5, metalness: 0.25 }), 0.6, false);
-  mat.carpet = tiled(std({ map: T.carpet(), roughness: 1, envMapIntensity: 0.25 }), 1.25, false);
+  mat.ceiling = tiled(std({ color: '#cdb68c', bumpMap: T.tin(), bumpScale: 5, roughness: 0.5, metalness: 0.25 }), 0.6, false);
   mat.brass = std({ color: '#d09a45', metalness: 1, roughness: 0.24 });
   mat.brassDull = std({ color: '#a87a38', metalness: 1, roughness: 0.42 });
   mat.chrome = std({ color: '#f4f2ec', metalness: 1, roughness: 0.2, envMapIntensity: 1.7 });
@@ -22,10 +20,10 @@ export function makeMaterials() {
   mat.steel = std({ color: '#8f9290', metalness: 0.9, roughness: 0.38 });
   mat.iron = std({ color: '#241f1d', metalness: 0.5, roughness: 0.55 });
   mat.black = std({ color: '#161211', roughness: 0.4 });
-  const tuft = T.tufted();
+  mat.cherry = std({ color: '#9c2522', roughness: 0.4 });
   mat.leather = std({ color: '#6b1b1d', roughness: 0.42, bumpMap: T.noiseBump(8, 30000), bumpScale: 0.6 });
   mat.crystal = std({ color: '#2e2013', emissive: '#ffa552', emissiveIntensity: 1.05, roughness: 0.35 }); // dark by itself, since its own lamp sits right beside it
-  mat.cognac = tiled(std({ color: '#8c4a24', roughness: 0.42, bumpMap: tuft, bumpScale: 7 }), 0.26, false);
+  mat.cognac = tiled(std({ color: '#23493b', roughness: 0.4 }), 0.26, false);
   mat.gold = std({ color: '#e0a63c', metalness: 1, roughness: 0.22, envMapIntensity: 1.7, emissive: '#7a4a10', emissiveIntensity: 0.35 });
   mat.soot = std({ color: '#17110e', roughness: 1, envMapIntensity: 0 });
   mat.ember = std({ color: '#3a0f05', emissive: '#ff4a12', emissiveIntensity: 1.8, roughness: 1 });
@@ -33,12 +31,12 @@ export function makeMaterials() {
   mat.cream = std({ color: '#e9dcc0', roughness: 0.5 });
   mat.enamel = phys({ color: '#2d6e69', roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.08 });
   mat.enamelCream = phys({ color: '#eadfc4', roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.08 });
-  mat.velvet = phys({ color: '#0f4a3c', roughness: 0.95, sheen: 1, sheenColor: '#4fae8e', sheenRoughness: 0.4, side: THREE.DoubleSide });
+  mat.velvet = phys({ color: '#5c1420', roughness: 0.95, sheen: 1, sheenColor: '#d0505a', sheenRoughness: 0.4, side: THREE.DoubleSide });
   mat.leaf = std({ color: '#2f5b34', roughness: 0.6, side: THREE.DoubleSide });
   mat.terracotta = std({ color: '#9a4f2f', roughness: 0.8 });
   mat.glow = std({ color: '#ffd59a', emissive: '#ffb45e', emissiveIntensity: 2.2, roughness: 0.6 });
   mat.glowSoft = std({ color: '#ffcf90', emissive: '#ff9d45', emissiveIntensity: 0.9, roughness: 0.6 });
-  mat.mirror = std({ color: '#8f8a7c', metalness: 1, roughness: 0.12, envMapIntensity: 0.8 });
+  mat.mirror = std({ color: '#d9d4c6', metalness: 1, roughness: 0.04, envMapIntensity: 1 });
   mat.glass = phys({ color: '#cfe6de', transparent: true, opacity: 0.1, roughness: 0.04, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.03, side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 1.6 });
   mat.pane = phys({ color: '#cfe5df', transparent: true, opacity: 0.12, roughness: 0.03, depthWrite: false, envMapIntensity: 1.4 });
   mat.feltGreen = std({ color: '#1c5b43', roughness: 0.98, envMapIntensity: 0.2 });

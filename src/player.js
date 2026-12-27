@@ -3,6 +3,7 @@ import { Arm } from './character.js';
 import { audio } from './audio.js';
 import { Spring, clamp, damp, clock, mod, TAU } from './util.js';
 import { ROOM } from './room.js';
+import { BAY } from './arcade.js';
 import { view as pic } from './view.js';
 import { touch } from './touch.js';
 
@@ -19,20 +20,28 @@ export class PlayerHands {
   constructor(scene, camera) {
     this.cam = camera; this.F = new THREE.Group(); scene.add(this.F); const cl = (c, r = 0.75) => new THREE.MeshStandardMaterial({ color: c, roughness: r, envMapIntensity: 0.5 });
     this.arm = new Arm(this.F, 1, { sleeve: cl('#2a2630', 0.85), glove: new THREE.MeshPhysicalMaterial({ color: '#a8704e', roughness: 0.55, sheen: 0.4, sheenColor: '#ff9a70' }), cuff: cl('#b9b09d'), L1: 0.4, L2: 0.4, r: 0.058 }); this.arm.pole.set(-0.75, -0.65, 0).normalize();
-    this.rest = { p: [-0.34, -0.95, 0.12], at: 'wrist', r: [0.4, 0, 0], h: 'relax' }; this.arm.track.cur.set(this.arm.vec(this.rest, this.arm.track.cur)); this.F.visible = false; this.S = new THREE.Vector3(); this.off = new THREE.Vector3(); this.held = null;
+    this.rest = { p: [-0.34, -0.95, 0.12], at: 'wrist', r: [0.4, 0, 0], h: 'relax' }; this.arm.track.cur.set(this.arm.vec(this.rest, this.arm.track.cur)); this.F.visible = false; this.S = new THREE.Vector3(); this.off = new THREE.Vector3(); this.inverseTurn = new THREE.Quaternion(); this.held = null;
   }
   snap() { const d = this.cam.getWorldDirection(new THREE.Vector3()); this.F.position.copy(this.eye?.() ?? this.cam.position); this.F.rotation.y = Math.atan2(d.x, d.z); this.F.updateMatrixWorld(true); this.F.worldToLocal(this.off.copy(this.cam.position)); }
   act(station, keys, until) {
-    if (!this.F.visible || !this.arm.track.keys) this.snap(); this.F.visible = true;
+    this.sipping = station?.phase === 'sip' ? station.glass : null; if (!this.F.visible || !this.arm.track.keys) this.snap(); this.F.visible = true;
     const conv = (p) => { const v = this.F.worldToLocal(station.group.localToWorld(new THREE.Vector3(...p))); return [v.x, v.y, v.z]; };
     const pr = this.arm.play(keys.map((k) => (k.hide ? { ...this.rest, t: k.t, local: true } : k.cam ? { ...k, p: [-k.cam[0], k.cam[1], k.cam[2]], local: true } : k)), conv); return until ? clock.wait(until) : pr;
   }
-  hold(obj, { p, r, at }) { obj.updateWorldMatrix(true, false); const a = { grip: [0, -0.052, 0.088] }[at] ?? [0, 0, 0]; this.held = { obj, m: new THREE.Matrix4().compose(new THREE.Vector3(a[0] + p[0], a[1] + p[1], a[2] + p[2]), new THREE.Quaternion().setFromEuler(new THREE.Euler(...r, 'YXZ')), one) }; }
+  hold(obj, { p, r, at, bar }) { obj.updateWorldMatrix(true, false); const a = { grip: [0, -0.052, 0.088] }[at] ?? [0, 0, 0]; this.held = { obj, m: new THREE.Matrix4().compose(new THREE.Vector3(a[0] + p[0], a[1] + p[1], a[2] + p[2]), new THREE.Quaternion().setFromEuler(new THREE.Euler(...r, 'YXZ')), one), y: a[1], z: a[2], r: bar && ((x) => bar(clamp(x - p[0], 0, bar.h))), w: 1, shut: 1 }; }
   drop() { this.held = null; }
   update(dt) {
-    const a = this.arm; a.step(dt, this.rest); if (!a.track.keys && a.wrist.y < -0.8) this.F.visible = false; if (!this.F.visible) return;
-    this.S.set(-0.2, -0.34, -0.04).add(this.off); a.L1 = a.L2 = Math.max(0.74 + this.off.length(), this.S.distanceTo(a.wrist)) * 0.54; a.solve(this.S); this.F.updateMatrixWorld(true);
-    if (this.held) { const { obj, m } = this.held; m5.multiplyMatrices(a.hand.obj.matrixWorld, m); m4.copy(obj.parent.matrixWorld).invert().multiply(m5); m4.decompose(obj.position, obj.quaternion, sc); }
+    const a = this.arm; a.step(dt, this.rest); if (!a.track.keys && a.wrist.y < -0.8) this.F.visible = false; if (!this.F.visible) { this.sipping = null; return; }
+    this.S.set(-0.2, -0.34, -0.04).add(this.off); a.L1 = a.L2 = Math.max(0.74 + this.off.length(), this.S.distanceTo(a.wrist)) * 0.54; a.place(); if (this.held?.r) a.settle(this.held);
+    if (this.held) { const { obj, m } = this.held; m5.compose(a.base, a.hand.obj.quaternion, one).premultiply(this.F.matrixWorld).multiply(m); m4.copy(obj.parent.matrixWorld).invert().multiply(m5); m4.decompose(obj.position, obj.quaternion, sc); }
+    const glass = this.sipping;
+    if (glass) {
+      glass.obj.updateWorldMatrix(true, false);
+      a.contacts();
+      a.around(m4.copy(glass.obj.matrixWorld).invert().multiply(this.F.matrixWorld), glass.r);
+      a.lift.copy(a.offset).applyQuaternion(this.inverseTurn.copy(a.turn).invert());
+    }
+    a.solve(this.S); this.F.updateMatrixWorld(true);
   }
 }
 
@@ -40,14 +49,29 @@ export class Player {
   constructor(camera, dom, colliders) {
     this.cam = camera; this.dom = dom; this.colliders = colliders; this.pos = new THREE.Vector3(-2.4, 0, 2.6); this.vel = new THREE.Vector3(); this.yaw = -0.45; this.pitch = -0.06; this.ty = this.yaw; this.tp = this.pitch; this.keys = new Set(); this.bob = 0; this.mode = 'walk'; this.tipsy = 0; this.sens = 1; this.mouse = { x: 0, y: 0 }; this.stick = { x: 0, y: 0, run: false }; this.path = null; this.shift = { x: 0, y: 0 }; this.zoom = { z: 1, x: 0, y: 0, tz: 1, tx: 0, ty: 0 };
     const S = (z = 1, f = 0.62) => new Spring(0, f, z); this.cp = [S(), S(), S()]; this.cl = [S(), S(), S()]; this.fov = S(1, 0.7); this.fov.x = this.fov.goal = 66; this.mx = 0; this.my = 0; this.roll = 0;
-    addEventListener('keydown', (e) => { if (e.repeat) return; this.keys.add(e.code); }); addEventListener('keyup', (e) => this.keys.delete(e.code)); addEventListener('blur', () => this.keys.clear());
-    addEventListener('mousemove', (e) => { this.aim(e); if (this.mode !== 'walk') return; if (document.pointerLockElement === dom || this.drag) { const k = (document.pointerLockElement ? 0.0021 : 0.0042) * this.sens; this.ty -= clamp(e.movementX, -160, 160) * k; this.tp = clamp(this.tp - clamp(e.movementY, -160, 160) * k, -1.25, 1.1); this.moved = (this.moved ?? 0) + Math.abs(e.movementX) + Math.abs(e.movementY); } });
-    dom.addEventListener('mousedown', () => { this.drag = true; this.moved = 0; }); addEventListener('mouseup', () => (this.drag = false));
+    addEventListener('keydown', (e) => { if (e.repeat || e.target.closest?.('dialog[open]')) return; this.keys.add(e.code); }); addEventListener('keyup', (e) => this.keys.delete(e.code)); addEventListener('blur', () => { this.keys.clear(); this.ahead = this.drag = false; });
+    addEventListener('mousemove', (e) => { this.aim(e); if (this.mode !== 'walk') return; if (document.pointerLockElement === dom || this.drag) { if (this.stray(e)) return; const k = (document.pointerLockElement ? 0.0021 : 0.0042) * this.sens; this.turnBy(e.movementX * k, e.movementY * k); this.moved = (this.moved ?? 0) + Math.abs(e.movementX) + Math.abs(e.movementY); } });
+    dom.addEventListener('mousedown', (e) => { if (e.button === 2) this.ahead = true; else if (e.button === 0) { this.drag = true; this.moved = 0; } }); addEventListener('mouseup', (e) => { if (e.button === 2) this.ahead = false; else if (e.button === 0) this.drag = false; });
   }
   aim(e) { this.mouse.x = clamp((e.clientX - pic.x) / pic.w) * 2 - 1; this.mouse.y = -(e.clientY / pic.h) * 2 + 1; }
-  /** Capture the mouse. Browsers refuse for about a second after Esc, so try once more; if they refuse for good, drag-look still works. */
-  lock(again) { if (touch.on) return; const no = () => { if (!again) setTimeout(() => { if (this.canLock?.() && !document.pointerLockElement) this.lock(true); }, 1300); }; try { this.dom.requestPointerLock?.()?.catch?.(no); } catch { no(); } }
-  look(dx, dy) { const k = 0.0052 * this.sens; this.ty -= dx * k; this.tp = clamp(this.tp - dy * k * 0.85, -1.25, 1.1); this.looked = performance.now(); }
+  /** Browsers now and then report one enormous jump out of nowhere, which used to throw the view across the room. A real flick builds up over a few reports. */
+  stray(e) { const d = Math.hypot(e.movementX, e.movementY), odd = d > 180 && d > 8 * ((this.pace ?? 0) + 12); this.pace = (this.pace ?? 0) * 0.6 + Math.min(d, 180) * 0.4; return odd; }
+  /** Without a captured mouse, holding it towards a side of the picture turns that way, so looking around never needs a button. */
+  steer(dt) {
+    if (!this.uncaught || touch.on || this.drag || document.pointerLockElement || !document.hasFocus()) return; const push = (v, still) => Math.sign(v) * clamp((Math.abs(v) - still) / (1 - still)) ** 1.6, x = push(this.mouse.x, 0.3), y = push(this.mouse.y, 0.45); if (x || y) this.turnBy(x * 2.5 * this.sens * dt, -y * 1.2 * this.sens * dt);
+  }
+  /** Capture the mouse, asking for its own movement without the system's acceleration. Browsers refuse for about a second after Esc, so try once more; if they refuse for good, `steer` takes over. */
+  lock(again) {
+    if (touch.on) return; const no = () => { if (document.pointerLockElement) return; if (again) { this.uncaught = true; return; } setTimeout(() => { if (this.canLock?.() && !document.pointerLockElement) this.lock(true); }, 1300); }, dom = this.dom; if (!dom.requestPointerLock) { this.uncaught = true; return; }
+    const ask = (o) => { try { return Promise.resolve(dom.requestPointerLock(o)); } catch (e) { return Promise.reject(e); } }; ask({ unadjustedMovement: true }).catch((e) => (e?.name === 'NotSupportedError' ? ask() : Promise.reject(e))).then(() => { this.uncaught = false; }, no);
+  }
+  // Direct input reaches the next frame. Only scripted turns ease toward a target.
+  turnBy(dx, dy) {
+    this.yaw -= dx; this.ty = this.yaw;
+    this.tp = this.pitch = clamp(this.pitch - dy, -1.25, 1.1);
+    this.looked = performance.now();
+  }
+  look(dx, dy) { const k = 0.0052 * this.sens; this.turnBy(dx * k, dy * k * 0.85); }
   /** Walk along a list of points by itself, turn to `face`, then call done. Any other walking cancels it. */
   walkTo(points, face, done) { this.path = { points: [...points], face, done, t: 0 }; }
   /** Two fingers at a table: magnify the picture round a point, and slide it about. */
@@ -71,15 +95,15 @@ export class Player {
   update(dt, t) {
     const c = this.cam; this.tipsy = Math.max(0, this.tipsy - dt * 0.0035); const tw = Math.min(1, this.tipsy), wob = Math.sin(t * 0.83) * 0.035 * tw, wob2 = Math.sin(t * 0.61 + 1) * 0.022 * tw;
     if (this.mode === 'walk') {
-      const K = this.keys, J = this.stick, f = (K.has('KeyW') || K.has('ArrowUp')) - (K.has('KeyS') || K.has('ArrowDown')) - J.y, s = (K.has('KeyD') || K.has('ArrowRight')) - (K.has('KeyA') || K.has('ArrowLeft')) + J.x, run = K.has('ShiftLeft') || J.run ? 1.55 : 1, l = Math.max(1, Math.hypot(f, s)), sp = 1.95 * run; if (f || s) this.path = null; const auto = this.path && this.follow(dt);
-      this.yaw = damp(this.yaw, this.ty, 26, dt); this.pitch = damp(this.pitch, this.tp, 26, dt); const sn = Math.sin(this.yaw), cs = Math.cos(this.yaw), gx = auto ? auto[0] : ((-sn * f + cs * s) / l) * sp, gz = auto ? auto[1] : ((-cs * f - sn * s) / l) * sp, k = f || s || auto ? 8 : 10; this.vel.x = damp(this.vel.x, gx, k, dt); this.vel.z = damp(this.vel.z, gz, k, dt);
+      const K = this.keys, J = this.stick, f = (K.has('KeyW') || K.has('ArrowUp')) - (K.has('KeyS') || K.has('ArrowDown')) + (this.ahead && !touch.on ? 1 : 0) - J.y, s = (K.has('KeyD') || K.has('ArrowRight')) - (K.has('KeyA') || K.has('ArrowLeft')) + J.x, run = K.has('ShiftLeft') || J.run ? 1.55 : 1, l = Math.max(1, Math.hypot(f, s)), sp = 1.95 * run; if (f || s) this.path = null; this.steer(dt); const auto = this.path && this.follow(dt);
+      this.yaw = damp(this.yaw, this.ty, 26, dt); this.pitch = damp(this.pitch, this.tp, 26, dt); const sn = Math.sin(this.yaw), cs = Math.cos(this.yaw), gx = auto ? auto[0] : ((-sn * f + cs * s) / l) * sp, gz = auto ? auto[1] : ((-cs * f - sn * s) / l) * sp, k = auto ? 8 : f || s ? 22 : 32; this.vel.x = damp(this.vel.x, gx, k, dt); this.vel.z = damp(this.vel.z, gz, k, dt);
       this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt; const R = 0.24; for (const [x0, z0, x1, z1] of this.colliders) { const nx = clamp(this.pos.x, x0, x1), nz = clamp(this.pos.z, z0, z1), dx = this.pos.x - nx, dz = this.pos.z - nz, d = Math.hypot(dx, dz); if (d > 0 && d < R) { this.pos.x = nx + (dx / d) * R; this.pos.z = nz + (dz / d) * R; } else if (d === 0) { const a = [this.pos.x - x0, x1 - this.pos.x, this.pos.z - z0, z1 - this.pos.z], i = a.indexOf(Math.min(...a)); if (i === 0) this.pos.x = x0 - R; else if (i === 1) this.pos.x = x1 + R; else if (i === 2) this.pos.z = z0 - R; else this.pos.z = z1 + R; } }
-      this.pos.x = clamp(this.pos.x, ROOM.x0 + 0.3, ROOM.x1 - 0.3); this.pos.z = clamp(this.pos.z, -ROOM.z + 0.3, ROOM.z - 0.3);
+      this.pos.x = clamp(this.pos.x, ROOM.x0 + 0.3, ROOM.x1 - 0.3); this.pos.z = clamp(this.pos.z, BAY.back + 0.3, ROOM.z - 0.3);
       const v = Math.hypot(this.vel.x, this.vel.z), b0 = Math.floor(this.bob / Math.PI); this.bob += v * dt * 4.1; if (Math.floor(this.bob / Math.PI) !== b0 && v > 0.5) audio.step(); const w = clamp(v / 1.95), by = Math.sin(this.bob * 2) * 0.016 * w, bx = Math.cos(this.bob) * 0.011 * w;
       c.position.set(this.pos.x + cs * bx, EYE + by + Math.sin(t * 1.3) * 0.003, this.pos.z - sn * bx); this.roll = damp(this.roll, -s * 0.011 * w, 6, dt); c.rotation.set(this.pitch + wob2, this.yaw + wob, this.roll + wob * 0.8, 'YXZ'); c.fov = damp(c.fov, lens(66 + (run > 1 && v > 2 ? 4 : 0), pic.lens).fov, 5, dt);
       if (this.ret) { this.ret.t += dt / 0.7; const q = this.ret.t >= 1 ? 1 : 1 - (1 - this.ret.t) ** 3; c.position.lerpVectors(this.ret.p, c.position.clone(), q); if (q === 1) this.ret = null; }
     } else {
-      const a = pic.lens, { p, look } = this.view, z = pic.fit ? fitted(this.baseFov, p.distanceTo(look), this.view.half ?? 0.7, a) : lens(this.baseFov * (a < WIDE ? 1.22 : 1), a); this.back = z.back; ['x', 'y', 'z'].forEach((k, i) => { this.cp[i].goal = look[k] + (p[k] - look[k]) * z.back; this.cp[i].step(dt); this.cl[i].step(dt); }); this.mx = damp(this.mx, touch.on ? 0 : this.mouse.x, 4, dt); this.my = damp(this.my, touch.on ? 0 : this.mouse.y, 4, dt); this.fov.goal = z.fov; c.fov = this.fov.step(dt);
+      const a = pic.lens, { p, look } = this.view, z = pic.fit ? fitted(this.baseFov, p.distanceTo(look), this.view.half ?? 0.7, a) : lens(this.baseFov * (a < WIDE ? 1.22 : 1), a); this.back = z.back; ['x', 'y', 'z'].forEach((k, i) => { this.cp[i].goal = look[k] + (p[k] - look[k]) * z.back; this.cp[i].step(dt); this.cl[i].step(dt); }); this.mx = damp(this.mx, touch.on || this.view.fixed ? 0 : this.mouse.x, 4, dt); this.my = damp(this.my, touch.on || this.view.fixed ? 0 : this.mouse.y, 4, dt); this.fov.goal = z.fov; c.fov = this.fov.step(dt);
       c.position.set(this.cp[0].x, this.cp[1].x + Math.sin(t * 1.2) * 0.0025, this.cp[2].x); c.lookAt(this.cl[0].x, this.cl[1].x, this.cl[2].x); c.rotateY(-this.mx * 0.075 + wob); c.rotateX(this.my * 0.045 + wob2); c.rotateZ(wob * 0.8);
     }
     this.frame(dt); c.updateProjectionMatrix(); c.updateMatrixWorld();

@@ -2,6 +2,7 @@
 // At a table: slide to aim and lift to put a chip down, hold to take one back, pinch to look closer.
 import { clamp } from './util.js';
 import { ROOM } from './room.js';
+import { BAY } from './arcade.js';
 
 const coarse = matchMedia('(pointer: coarse)'), R = 50;
 /** on: is the player using fingers right now. It follows the last thing used, so a laptop with a touch screen gets both. phone: is this a phone or tablet at all (for lighter graphics). */
@@ -53,7 +54,7 @@ export class Thumbs {
 
 /** A walking route round the furniture: flood the floor from the goal in 15 cm squares, follow it down, then cut the corners. Returns corner points, or null. */
 export function route(from, to, boxes) {
-  const C = 0.15, X = ROOM.x0 + 0.32, Z = -ROOM.z + 0.32, W = Math.floor((ROOM.x1 - 0.32 - X) / C) + 1, H = Math.floor((ROOM.z - 0.32 - Z) / C) + 1, near = 0.27;
+  const C = 0.15, X = ROOM.x0 + 0.32, Z = BAY.back + 0.32, W = Math.floor((ROOM.x1 - 0.32 - X) / C) + 1, H = Math.floor((ROOM.z - 0.32 - Z) / C) + 1, near = 0.27;
   const free = (x, z) => boxes.every(([a, b, c, d]) => Math.hypot(x - clamp(x, a, c), z - clamp(z, b, d)) > near), open = new Uint8Array(W * H); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) open[j * W + i] = free(X + i * C, Z + j * C) ? 1 : 0;
   const cell = (p) => { let best = -1, d = 1e9; for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if (open[j * W + i]) { const e = (X + i * C - p.x) ** 2 + (Z + j * C - p.z) ** 2; if (e < d) { d = e; best = j * W + i; } } return best; };
   const s = cell(from), g = cell(to); if (s < 0 || g < 0) return null; const dist = new Float32Array(W * H).fill(1e9), steps = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.42], [1, -1, 1.42], [-1, 1, 1.42], [-1, -1, 1.42]]; dist[g] = 0; const todo = [g];

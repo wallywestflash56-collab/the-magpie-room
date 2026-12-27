@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import * as T from './textures.js';
 import { mat } from './materials.js';
 import { audio } from './audio.js';
-import { clock, ease, lerp, TAU, Spring } from './util.js';
+import { clock, ease, lerp, TAU, Spring, outline } from './util.js';
 
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion();
 
@@ -71,10 +71,10 @@ export const GLASS = {
   cup: { h: 0.062, solid: true, wall: [[0, 0.004], [0.02, 0.004], [0.021, 0], [0.026, 0.004], [0.036, 0.03], [0.039, 0.062], [0.0368, 0.062], [0.033, 0.03], [0.02, 0.01], [0, 0.008]], in: (y) => 0.021 + y * 0.3, base: 0.01, top: 0.058, grip: 0.034, deco: (o) => { const m = new THREE.Mesh(new THREE.TorusGeometry(0.0145, 0.0036, 8, 20), mat.enamelCream); m.position.set(0.0465, 0.034, 0); o.add(m); const r = new THREE.Mesh(new THREE.TorusGeometry(0.0382, 0.0011, 6, 36).rotateX(Math.PI / 2), mat.brass); r.position.y = 0.0605; o.add(r); } },
   beer: { h: 0.17, wall: [[0, 0.004], [0.032, 0.004], [0.033, 0], [0.034, 0.03], [0.044, 0.12], [0.04, 0.17], [0.038, 0.17], [0.042, 0.12], [0.032, 0.03], [0, 0.018]], in: (y) => 0.031 + 0.01 * Math.sin(Math.min(1, y / 0.13) * 1.8), base: 0.019, top: 0.168, grip: 0.08 },
 };
-const lathe = (pts, seg = 32) => new THREE.LatheGeometry(pts.map(([a, b]) => new THREE.Vector2(a, b)), seg);
+const SKIN = {}, lathe = (pts, seg = 32) => new THREE.LatheGeometry(pts.map(([a, b]) => new THREE.Vector2(a, b)), seg);
 export class Glass {
   constructor(kind) {
-    this.kind = kind; const G = (this.G = GLASS[kind]); this.obj = new THREE.Group(); this.fill = 0; this.shown = -1;
+    this.kind = kind; const G = (this.G = GLASS[kind]); this.obj = new THREE.Group(); this.r = SKIN[kind] ??= outline(G.wall); this.fill = 0; this.shown = -1;
     const w = new THREE.Mesh(lathe(G.wall), G.solid ? mat.enamelCream : mat.glass); w.renderOrder = 3; w.castShadow = !!G.solid; this.obj.add(w); G.deco?.(this.obj);
     this.liq = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshPhysicalMaterial({ color: '#b5651d', roughness: 0.08, transparent: true, opacity: 0.86, clearcoat: 0.3, envMapIntensity: 0.4 })); this.liq.renderOrder = 2; this.liq.visible = false; this.obj.add(this.liq);
     this.extras = new THREE.Group(); this.obj.add(this.extras); this.slosh = new Spring(0, 2.6, 0.13); this.sloshZ = new Spring(0, 2.3, 0.13);

@@ -1,16 +1,28 @@
 import * as THREE from 'three';
 import { Kit } from './kit.js';
-import { Track, Spring, clamp, damp, lerp, smooth, TAU, clock } from './util.js';
+import { Track, Spring, clamp, damp, lerp, smooth, TAU, clock, seeded } from './util.js';
 import { mat } from './materials.js';
 
 const v3 = () => new THREE.Vector3();
 const A = v3(), B = v3(), C = v3(), D = v3(), N = v3(), T0 = v3(), T1 = v3(), BN = v3(), PT = v3();
+const gripOffset = v3();
 const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), eu = new THREE.Euler(), m4 = new THREE.Matrix4(), m5 = new THREE.Matrix4(), sc = v3();
 
 /** Limb drawn as one continuous tube along a cubic, re-shaped every frame (no elbow seams). */
 export class Limb {
   constructor(material, radius, { rings = 22, segs = 14, folds = 0 } = {}) {
-    this.rings = rings; this.segs = segs; this.radius = radius; this.folds = folds;
+    this.rings = rings; this.segs = segs;
+    // Bending the tube changes its frame, never its circular section or folds.
+    this.cos = new Float64Array(segs + 1); this.sin = new Float64Array(segs + 1);
+    for (let j = 0; j <= segs; j++) {
+      const a = (j / segs) * TAU;
+      this.cos[j] = Math.cos(a); this.sin[j] = Math.sin(a);
+    }
+    this.radii = new Float64Array(rings + 1);
+    for (let i = 0; i <= rings; i++) {
+      const t = i / rings;
+      this.radii[i] = radius(t) * (1 + folds * Math.sin(t * 58) * Math.exp(-(((t - 0.52) / 0.2) ** 2)));
+    }
     const n = (rings + 1) * (segs + 1), idx = [];
     for (let i = 0; i < rings; i++) for (let j = 0; j < segs; j++) { const a = i * (segs + 1) + j, b = a + segs + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
     const g = (this.geo = new THREE.BufferGeometry());
@@ -31,9 +43,9 @@ export class Limb {
       if (i === 0) { N.set(Math.abs(T0.y) > 0.9 ? 1 : 0, Math.abs(T0.y) > 0.9 ? 0 : 1, 0); N.addScaledVector(T0, -N.dot(T0)).normalize(); }
       else N.addScaledVector(T0, -N.dot(T0)).normalize();
       BN.crossVectors(T0, N); T1.copy(T0);
-      const r = this.radius(t) * (1 + this.folds * Math.sin(t * 58) * Math.exp(-(((t - 0.52) / 0.2) ** 2)));
+      const r = this.radii[i];
       for (let j = 0; j <= segs; j++) {
-        const a = (j / segs) * TAU, c = Math.cos(a), s = Math.sin(a), nx = N.x * c + BN.x * s, ny = N.y * c + BN.y * s, nz = N.z * c + BN.z * s;
+        const c = this.cos[j], s = this.sin[j], nx = N.x * c + BN.x * s, ny = N.y * c + BN.y * s, nz = N.z * c + BN.z * s;
         pos[o] = PT.x + nx * r; nor[o++] = nx; pos[o] = PT.y + ny * r; nor[o++] = ny; pos[o] = PT.z + nz * r; nor[o++] = nz;
       }
     }
@@ -48,7 +60,15 @@ export const POSE = {
   grip: [0.6, 0.63, 0.66, 0.5, 0.85, 0], fist: [0.95, 0.95, 0.95, 0.75, 0.95, 0], point: [0.02, 0.92, 0.95, 0.7, 0.95, 0],
   spread: [0, 0, 0, 0, 0, 1], cup: [0.34, 0.32, 0.34, 0.25, 0.5, 0.35], hold: [0.48, 0.5, 0.52, 0.4, 0.8, 0.1], snap: [0.75, 0.3, 0.6, 0.35, 0.95, 0],
 };
+/* balls that stand for a hand when it meets something solid: x, y, z, radius */
+const PADS = [[0, 0, -0.01, 0.03], [0.028, 0, 0.05, 0.021], [-0.028, 0, 0.05, 0.021], [0, 0, 0.09, 0.02], [0, -0.02, 0.135, 0.014]];
+/* height of the lowest end of a hand: wrist or fingertips */
+const lowest = (v) => v[1] + Math.min(0, 0.14 * 2 * (v[4] * v[5] - v[6] * v[3]) - 0.02);
 const ANCHOR = { wrist: [0, 0, 0], palm: [0, -0.02, 0.075], grip: [0, -0.052, 0.088], pinch: [0.014, -0.05, 0.156], tips: [0.01, -0.02, 0.18] };
+
+const PALM = 0.0185, FINGER = 0.0142, THUMB = 0.0155;
+/** Angle that lays a finger starting at (y, z) against a round bar of radius `q` whose middle is at (cy, cz). side: 1 = over the far side, -1 = round the near side. */
+const lay = (y, z, cy, cz, q, side) => { const D = Math.hypot(y - cy, z - cz); return Math.atan2(y - cy, cz - z) - side * Math.asin(clamp(q / Math.max(D, 1e-4), -1, 1)); };
 
 export class Hand {
   constructor(side, material) {
@@ -66,6 +86,12 @@ export class Hand {
     this.fingers.forEach((f, i) => { const c = a[o + i]; f.p.rotation.set(c * 1.3 - 0.04, a[o + 5] * (1 - i) * 0.26, 0); f.d.rotation.x = 0.06 + c * 1.6; });
     const op = a[o + 4]; this.thumb.b.rotation.set(0.1 + op * 0.42, lerp(0.95, 0.02, op), 0, 'YXZ'); this.thumb.d.rotation.set(a[o + 3] * 0.5, -a[o + 3] * 0.9, 0);
   }
+  /** Close the fingers round a bar lying across the palm at (y, z), so they rest on its surface. `r(x)` = its radius under each finger, w = how much. */
+  wrap(y, z, r, w) {
+    this.fingers.forEach((f, i) => { const L = [0.042, 0.047, 0.04][i], q = r(f.x) + FINGER, a = clamp(lay(0.001, 0.09, y, z, q, 1), -0.15, 1.5), b = clamp(lay(0.001 - Math.sin(a) * L, 0.09 + Math.cos(a) * L, y, z, q, 1) - a, 0, 1.75); f.p.rotation.x = lerp(f.p.rotation.x, a, w); f.p.rotation.y *= 1 - w; f.d.rotation.x = lerp(f.d.rotation.x, b, w); });
+    const R = r(0.036), q = R + THUMB + 0.022 * (1 - smooth(R / 0.03)), T = this.thumb, a = clamp(lay(-0.006, 0.03, y, z, q, -1), 0.1, 2.1), b = clamp(lay(-0.006 - Math.sin(a) * 0.038, 0.03 + Math.cos(a) * 0.038, y, z, q, -1) - a, -1.1, 0.3);
+    T.b.rotation.x = lerp(T.b.rotation.x, a, w); T.b.rotation.y = lerp(T.b.rotation.y, 0.04, w); T.d.rotation.x = lerp(T.d.rotation.x, b, w); T.d.rotation.y *= 1 - w;
+  }
 }
 
 /** Shoulder + two-bone reach + hand, driven by one Track: wrist xyz, quaternion, six finger values. */
@@ -78,7 +104,10 @@ export class Arm {
     const k = new Kit(); k.lathe(cuff, [[r * 0.6, -0.03], [r * 0.87, -0.028], [r * 0.9, 0.012], [r * 0.8, 0.016], [r * 0.5, 0.014]], 0, 0, 0, { rx: Math.PI / 2 }); k.ball(mat.brass, 0.0065, 0, -r * 0.9, -0.006); k.build(this.cuff);
     this.track = new Track([0, 1, 0.3, 0, 0, 0, 1, ...POSE.relax], 3);
     this.pole = new THREE.Vector3(-side * 0.6, -0.72, -0.32).normalize();
-    this.wrist = v3();
+    this.wrist = v3(); this.base = v3(); this.push = v3(); this.lift = v3(); this.swing = 0; this.turn = new THREE.Quaternion();
+    // Contact centres in the arm's parent frame, reused across frames.
+    this.pads = Array.from({ length: 11 }, () => ({ p: v3(), r: 0 }));
+    this.offset = v3();
   }
   /** Turn an authored key into a flat track vector. Missing parts carry over from the previous key. */
   vec(key, prev) {
@@ -94,19 +123,89 @@ export class Arm {
     return this.track.play(keys.map((k) => { prev = this.vec(conv && k.p && !k.local ? { ...k, p: conv(k.p) } : k, prev); return { t: k.t, v: prev, stop: k.stop }; }));
   }
   step(dt, idle) { this.track.step(dt, idle && this.vec(idle, this.track.cur)); const c = this.track.cur; this.wrist.set(c[0], c[1], c[2]); }
-  solve(S) {
-    const c = this.track.cur, W = this.wrist, h = this.hand;
-    h.obj.position.copy(W); h.obj.quaternion.set(c[3], c[4], c[5], c[6]); h.pose(c, 7);
+  /** Where the hand would be without anything in its way: carried objects follow this, the glove settles round them. */
+  place(own) { const c = this.track.cur, h = this.hand; if (!own) this.turn.set(c[3], c[4], c[5], c[6]); this.base.copy(this.wrist).add(this.push); h.obj.position.copy(this.base); h.obj.quaternion.copy(this.turn); h.pose(c, 7); this.lift.set(0, 0, 0); }
+  /** Settle the glove on a bar across the palm: y, z = its middle in the hand, r(x) = its radius, w = how close, shut = how closed the fingers are. */
+  settle({ y, z, r, w, shut }) { const R = Math.max(r(0), r(0.03), r(-0.03)), d = (R + PALM + y) * w; this.lift.set(0, d, 0); this.hand.wrap(y - d, z, r, w * shut); }
+  contacts() {
+    const h = this.hand, pads = this.pads;
+    for (let i = 0; i < 4; i++) {
+      const [x, y, z, r] = PADS[i];
+      pads[i].p.set(x * this.side, y, z).applyQuaternion(this.turn); pads[i].r = r;
+    }
+    // Sample the actual bent finger segments, including the mirrored thumb.
+    let i = 4;
+    const sample = (joint, z, radius) => {
+      const pad = pads[i++], p = pad.p.set(0, 0, z); pad.r = radius;
+      for (let node = joint; node !== h.flip; node = node.parent) p.applyQuaternion(node.quaternion).add(node.position);
+      p.x *= this.side; p.applyQuaternion(this.turn);
+    };
+    for (const f of h.fingers) { sample(f.p, 0.022, 0.015); sample(f.d, 0.021, FINGER); }
+    sample(h.thumb.d, 0.015, THUMB);
+    this.offset.copy(this.lift).applyQuaternion(this.turn);
+  }
+  // Project the glove away from a vessel without moving the pour or the card track.
+  around(inverse, profile) {
+    const e = inverse.elements;
+    for (let pass = 0; pass < 10; pass++) {
+      let deep = 0.0005;
+      for (const pad of this.pads) {
+        T0.copy(pad.p).add(this.offset).add(this.base).applyMatrix4(inverse);
+        const y = clamp(T0.y, 0, profile.h), dy = T0.y - y;
+        if (Math.abs(dy) >= pad.r) continue;
+        const r = Math.hypot(T0.x, T0.z), side = profile(y) + pad.r - r;
+        const vertical = T0.y > profile.h * 0.5 ? profile.h + pad.r - T0.y : -pad.r - T0.y;
+        const penetration = Math.min(side, Math.abs(vertical));
+        if (penetration <= deep) continue;
+        deep = penetration;
+        if (side > Math.abs(vertical)) BN.set(0, vertical, 0);
+        else if (r < 1e-6) BN.set(side, 0, 0);
+        else BN.set(T0.x, 0, T0.z).multiplyScalar(side / r);
+      }
+      if (deep <= 0.0005) break;
+      // The inverse rotation's transpose brings the correction back to arm space.
+      const { x, y, z } = BN;
+      this.offset.x += e[0]*x + e[1]*y + e[2]*z;
+      this.offset.y += e[4]*x + e[5]*y + e[6]*z;
+      this.offset.z += e[8]*x + e[9]*y + e[10]*z;
+    }
+  }
+  solve(S, body, dt) {
+    const h = this.hand, W = A.copy(this.lift).applyQuaternion(h.obj.quaternion).add(this.base); h.obj.position.copy(W);
     // The sleeve ends slightly behind the wrist so the glove reads as separate.
-    B.set(0, 0, -0.022).applyQuaternion(h.obj.quaternion).add(W);
+    B.set(0, 0, -0.022).applyQuaternion(h.obj.quaternion).add(h.obj.position);
     C.subVectors(B, S); const d = Math.max(C.length(), 0.05), { L1, L2 } = this; C.divideScalar(d);
     const E = this.elbow ?? (this.elbow = v3());
-    if (d >= L1 + L2 - 0.002) E.copy(S).addScaledVector(C, (d * L1) / (L1 + L2));
-    else { const a = (L1 * L1 - L2 * L2 + d * d) / (2 * d), hgt = Math.sqrt(Math.max(0, L1 * L1 - a * a)); A.copy(this.pole).addScaledVector(C, -this.pole.dot(C)).normalize(); E.copy(S).addScaledVector(C, a).addScaledVector(A, hgt); }
+    this.swingTo = 0;
+    if (d >= L1 + L2) E.copy(S).addScaledVector(C, (d * L1) / (L1 + L2));
+    else { const a = (L1 * L1 - L2 * L2 + d * d) / (2 * d), hgt = Math.sqrt(Math.max(0, L1 * L1 - a * a)); A.copy(this.pole).addScaledVector(C, -this.pole.dot(C)).normalize(); if (body) this.clear(S, a, hgt, body); else E.copy(S).addScaledVector(C, a).addScaledVector(A, hgt); }
+    if (body) {
+      // Damp jumps in the bend plane before the final clearance pass.
+      if (this.previousElbow) E.lerp(this.previousElbow, Math.exp(-26 * dt));
+      // At full reach there is no elbow circle left. Bend the flexible sleeve
+      // around the waist instead of drawing a straight chord through it.
+      for (let i = 0; i < 3; i++) {
+        let worst = 0;
+        for (const f of [0.15, 0.35, 0.6, 0.85]) {
+          const d = body.depth(PT.copy(E).lerp(B, f), 0.044, BN);
+          if (d > worst) { worst = d; T1.copy(BN).multiplyScalar(1 / Math.max(0.23, 1 - f)); }
+        }
+        if (worst < 0.001) break;
+        E.add(T1.clampLength(0, 0.07));
+      }
+    }
+    if (body) (this.previousElbow ??= v3()).copy(E);
     const P1 = this.p1 ?? (this.p1 = v3()), P2 = this.p2 ?? (this.p2 = v3()), P3 = this.p3 ?? (this.p3 = v3());
     P1.copy(S).lerp(E, 0.92); P2.copy(B).lerp(E, 0.86); P3.copy(B);
     this.limb.set(S, P1, P2, P3);
     this.cuff.position.copy(P3); this.cuff.quaternion.setFromUnitVectors(A.set(0, 0, 1), this.limb.endDir);
+  }
+  /** Swing the elbow outward just far enough that the forearm passes in front of the body instead of through it. */
+  clear(S, a, hgt, body) {
+    const E = this.elbow, at = (q) => E.copy(A).multiplyScalar(Math.cos(q)).addScaledVector(D, Math.sin(q)).multiplyScalar(hgt).addScaledVector(C, a).add(S); D.crossVectors(C, A); if (D.x * this.side > 0) D.negate();
+    let best = 0, low = 1e9; for (let q = 0; q < 1.45; q += 0.12) { at(q); let deep = 0; for (const f of [0.12, 0.35, 0.6, 0.85]) deep = Math.max(deep, body.depth(PT.copy(E).lerp(B, f), 0.043)); if (deep < low - 0.0015) { low = deep; best = q; } if (deep <= 0) break; }
+    // Clear the obstacle now and ease back once it has passed.
+    this.swingTo = best; at(Math.max(best, this.swing));
   }
 }
 
@@ -132,7 +231,7 @@ export class Character {
   constructor(parent, o) {
     this.o = o; this.root = new THREE.Group(); parent.add(this.root); this.root.scale.setScalar(1);
     const cloth = (c, r = 0.8, x = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, envMapIntensity: 0.5, side: THREE.DoubleSide, ...x });
-    const m = (this.m = { skin: new THREE.MeshPhysicalMaterial({ color: o.skin, roughness: 0.55, sheen: 0.5, sheenColor: '#ff9a70', sheenRoughness: 0.5, envMapIntensity: 0.5 }), shirt: cloth('#d8ccb4'), vest: new THREE.MeshPhysicalMaterial({ color: o.vest, roughness: 0.6, sheen: 1, sheenColor: o.vestSheen, sheenRoughness: 0.45, side: THREE.DoubleSide, envMapIntensity: 0.6 }), trouser: cloth('#1f1a1c'), glove: cloth('#e4dccb', 0.85), hair: cloth(o.hair, 0.42), dark: cloth('#1a1213', 0.4), eye: new THREE.MeshPhysicalMaterial({ color: '#fffaf0', roughness: 0.2, clearcoat: 1 }), pupil: new THREE.MeshPhysicalMaterial({ color: '#17100d', roughness: 0.1, clearcoat: 1 }), blush: new THREE.MeshStandardMaterial({ color: o.blush ?? '#d9694c', roughness: 0.8, transparent: true, opacity: 0.35, depthWrite: false }) });
+    const m = (this.m = { skin: new THREE.MeshPhysicalMaterial({ color: o.skin, roughness: 0.55, sheen: 0.5, sheenColor: '#ff9a70', sheenRoughness: 0.5, envMapIntensity: 0.5 }), shirt: cloth('#d8ccb4'), vest: new THREE.MeshPhysicalMaterial({ color: o.vest, roughness: 0.6, sheen: 1, sheenColor: o.vestSheen, sheenRoughness: 0.45, side: THREE.DoubleSide, envMapIntensity: 0.6 }), trouser: cloth('#1f1a1c'), glove: cloth('#e4dccb', 0.85), hair: cloth(o.hair, o.hairR ?? 0.42), dark: cloth('#1a1213', 0.4), eye: new THREE.MeshPhysicalMaterial({ color: '#fffaf0', roughness: 0.2, clearcoat: 1 }), pupil: new THREE.MeshPhysicalMaterial({ color: '#17100d', roughness: 0.1, clearcoat: 1 }), blush: new THREE.MeshStandardMaterial({ color: o.blush ?? '#d9694c', roughness: 0.8, transparent: true, opacity: 0.35, depthWrite: false }) });
     const W = o.width ?? 1, bel = o.belly ?? 1, H = (this.H = o.height ?? 1);
     this.waistY = 0.98 * H;
 
@@ -152,6 +251,8 @@ export class Character {
     const rows = resample([[-0.1, 0.156 * W, 0.115 * bel], [0, 0.158 * W, 0.12 * bel], [0.14, 0.176 * W, 0.128 * (bel * 0.7 + 0.3)], [0.28, 0.196 * W, 0.128], [0.37, 0.188 * W, 0.112], [0.425, 0.135 * W, 0.088], [0.46, 0.066, 0.062], [0.5, 0.052, 0.054]], 30);
     k.add(m.shirt, surface(rows)); const vr = rows.filter((r) => r[0] < 0.412);
     k.add(m.vest, surface(vr, { off: 0.007, gap: (y) => clamp((y - 0.1) / 0.31) * 0.82 + 0.012, segs: 48 }));
+    /* The body as a solid, for keeping hands and forearms out: its half width and half depth at each height above the waist, trousers and apron included. */
+    const low = 0.86 * H - this.waistY, skirt = o.apron ? 0.148 * bel : 0.13 * bel; this.solid = [[-0.6, 0.17 * W, skirt], [low, 0.17 * W, skirt], [0.05, 0.166 * W, Math.max(skirt, 0.128 * bel)], ...rows.filter((r) => r[0] > 0.06).map((r) => [r[0], r[1] + 0.009, r[2] + 0.009])]; this.inv = new THREE.Matrix4(); this.solids = []; /* lists of round things the hands may close on: { obj, r: outline, off } */ this.pal = v3();
     const front = (y) => { let i = 1; while (i < rows.length - 1 && rows[i][0] < y) i++; const a = rows[i - 1], b = rows[i]; return lerp(a[2], b[2], (y - a[0]) / (b[0] - a[0])); };
     for (const y of [-0.05, 0.01, 0.07]) k.ball(mat.brass, 0.0095, 0, y, front(y) + 0.009, { s: [1, 1, 0.5] });
     for (const s of [-1, 1]) { // lapels
@@ -193,8 +294,95 @@ export class Character {
     this.look = null; this.held = []; this.blinkT = 2; this.blink = 0; this.talkT = 0; this.mood = { smile: 0.5, open: 0, brow: 0, lids: 0.2 }; this.face = { ...this.mood }; this.t = Math.random() * 9;
     this.stride = 0; this.walkW = 0; this.lastX = 0;
   }
+  /** How deep a ball of radius `r` at root-space `p` sits in the body; `out` receives the shortest way out, towards the front. */
+  depth(p, r, out) {
+    const q = this.pal.copy(p).applyMatrix4(this.inv), S = this.solid; if (q.y < S[0][0] || q.y > S.at(-1)[0]) return 0; let i = 1; while (S[i][0] < q.y) i++; const a = S[i - 1], b = S[i], k = (q.y - a[0]) / (b[0] - a[0]), rx = lerp(a[1], b[1], k) + r, rz = lerp(a[2], b[2], k) + r, e = Math.hypot(q.x / rx, q.z / rz); if (e >= 1) return 0;
+    const z = Math.max(q.z, 0.02), n = Math.hypot(q.x / rx, z / rz) || 1, dx = q.x / n - q.x, dz = z / n - q.z; if (out) out.set(dx, 0, dz).transformDirection(this.chest.matrix).multiplyScalar(Math.hypot(dx, dz)); return Math.hypot(dx, dz);
+  }
+  /** The bar this hand is closing on, if any: something it carries, or something round standing within reach of the palm. */
+  near(s) {
+    const a = this[s], c = a.track.cur, shut = clamp((c[7] + c[8] + c[9]) / 0.75); let best = null; m4.copy(this.handMatrix(s, m4)).invert();
+    for (const list of this.solids) for (const o of list) {
+      if (!o.obj.visible || o.obj.parent !== this.root.parent) continue; const mine = this.held.find((h) => h.obj === o.obj && h.side === s); if (mine) this.grasp(mine, m5); else { o.obj.updateMatrix(); m5.multiplyMatrices(m4, o.obj.matrix); }
+      const e = m5.elements, u = e[4], off = o.off ?? 0; if (Math.abs(u) < 0.8) continue; const h = -(e[12] + e[0] * off) / u, y = e[13] + e[1] * off + e[5] * h, z = e[14] + e[2] * off + e[6] * h; if (h < -0.03 || h > o.r.h + 0.03 || y > 0.01) continue;
+      const w = smooth(clamp((Math.abs(u) - 0.8) / 0.15)) * (mine ? 1 : 1 - smooth(clamp((Math.hypot(y + 0.052, z - 0.088) - 0.012) / 0.075))); if (w > (best?.w ?? 0.001)) best = { y, z, w, shut, r: (x) => o.r(clamp(h + (x * a.side) / u, 0, o.r.h)) };
+    } return best;
+  }
   /** Station-space point into this character's local space. */
   local(p, at) { const r = at ?? { x: this.root.position.x, z: this.root.position.z, ry: this.root.rotation.y }; const x = p[0] - r.x, z = p[2] - r.z, c = Math.cos(-r.ry), s = Math.sin(-r.ry); return [x * c + z * s, p[1] - this.root.position.y, -x * s + z * c]; }
+  /** Keep a hand out of the body, and clear of the worktop when it is on its way under it. */
+  fend(a, dt) {
+    const c = a.track.cur, q = a.turn.set(c[3], c[4], c[5], c[6]), P = a.push.set(0, 0, 0), L = Math.abs(this.root.rotation.y) < 0.3 && this.ledge, k = a.track.keys, i = a.track.i;
+    // Lead the fold on the way down and release it with the actual hand height.
+    const y = k ? Math.min(lowest(c), lowest(k[i].v)) : lowest(c);
+    a.under = damp(a.under ?? 0, L ? smooth(clamp((L.y - y) / 0.075)) : 0, 13, dt);
+    if (a.under > 0.01) { // fold the hand so it fits between the apron and the wood: sideways if it carries something upright, otherwise fingers down
+      T0.set(1, 0, 0).applyQuaternion(q); T1.set(0, 0, 1).applyQuaternion(q);
+      const up = smooth(clamp((Math.abs(T0.y) - 0.45) / 0.5));
+      const down = Math.max(0, 1.3 + Math.asin(clamp(T1.y, -1, 1)));
+      P.copy(T1).multiplyScalar(0.07);
+      q.premultiply(qb.setFromAxisAngle(T0.set(1, 0, 0), down * (1 - up) * a.under));
+      q.premultiply(qb.setFromAxisAngle(T0.set(0, 1, 0), a.side * 1.15 * up * a.under));
+      P.sub(T1.set(0, 0, 0.07).applyQuaternion(q));
+      if (L) { let over = 0; for (const [x, y, z, r] of PADS) { T0.set(x * a.side, y, z).applyQuaternion(q).add(a.wrist).add(P); over = Math.max(over, T0.z + r - (L.z + Math.max(0, T0.y - r - L.y) * 2.2)); } P.z -= over * a.under; }
+    }
+    // Carry the last torso correction forward so a hand crossing the
+    // centreline does not alternate between opposite sides of the chest.
+    const torso = a.torsoOffset ??= v3();
+    T0.copy(P);
+    P.addScaledVector(torso, Math.exp(-18 * dt));
+    torso.copy(T0).negate();
+    for (let n = 0; n < 3; n++) { let deep = 0.0004; T1.set(0, 0, 0); for (const [x, y, z, r] of PADS) { T0.set(x * a.side, y, z).applyQuaternion(q).add(a.wrist).add(P); const d = this.depth(T0, r, BN); if (d > deep) { deep = d; T1.copy(BN); } } if (deep <= 0.0004) break; P.add(T1); }
+    torso.add(P);
+  }
+  clearVessels(a) {
+    for (const list of this.solids) for (const o of list) {
+      if (!o.obj.visible || o.obj.parent !== this.root.parent || o.off || o.obj.scale.x < 0.99) continue;
+      T0.copy(a.base).applyMatrix4(this.root.matrix);
+      if (T0.distanceToSquared(o.obj.position) > 0.18) continue;
+      o.obj.updateMatrix();
+      a.around(m5.copy(o.obj.matrix).invert().multiply(this.root.matrix), o.r);
+    }
+  }
+  /** Resolve remaining contacts after the fingers close. Do this in root space,
+   * keeping the animated attachment point independent of the rendered glove. */
+  contact(a, side, dt) {
+    a.contacts();
+    const L = Math.abs(this.root.rotation.y) < 0.3 && this.ledge;
+    const carrying = this.held.some((h) => h.side === side);
+    // Start from the last glass correction to avoid jumping across the rim.
+    const rim = a.rimOffset ??= v3();
+    if (carrying) rim.set(0, 0, 0);
+    a.offset.addScaledVector(rim, Math.exp(-18 * dt));
+    this.clearVessels(a);
+    rim.copy(a.offset).sub(T0.copy(a.lift).applyQuaternion(a.turn)).clampLength(0, 0.06);
+    gripOffset.copy(a.offset);
+    for (let pass = 0; pass < 4; pass++) {
+      let deep = 0, up = 0, back = 0;
+      for (const { p, r } of a.pads) {
+        T0.copy(p).add(a.base).add(a.offset);
+        const d = this.depth(T0, p === a.pads[0].p ? 0.048 : r, BN); // allow room for the cuff
+        if (d > deep) { deep = d; T1.copy(BN); }
+        if (!L) continue;
+        const dy = L.y + r - T0.y, dz = T0.z + r - L.z;
+        if (dy > 0 && dz > 0 && T0.y > L.y - 0.115) {
+          up = Math.max(up, dy); back = Math.max(back, dz);
+        }
+      }
+      if (deep < 0.0005 && !up) break;
+      if (deep > 0) a.offset.add(T1);
+      if (up > 0 && a.under > 0.05 && back < up * 1.6 * smooth(a.under) * a.under) a.offset.z -= back;
+      else a.offset.y += up;
+      // A ledge correction can push the fingertips back into a standing glass.
+      if (!carrying && pass < 3) this.clearVessels(a);
+    }
+    // If the ledge moves a gripping hand, the held glass travels with it.
+    if (carrying) {
+      a.base.add(a.offset).sub(gripOffset);
+      a.offset.copy(gripOffset);
+    }
+    a.lift.copy(a.offset).applyQuaternion(qa.copy(a.turn).invert());
+  }
   /** Play hand/body clips together. `ev` is [[time, fn], ...]; `at` = where the feet will be. */
   act({ R, L, body, at }, ev = []) {
     const ps = [], conv = (p) => this.local(p, at); this.lastAct = clock.time;
@@ -204,7 +392,7 @@ export class Character {
     return Promise.all(ps);
   }
   get busy() { return !!(this.R.track.keys || this.L.track.keys); }
-  handMatrix(side, out = new THREE.Matrix4()) { this.root.updateMatrix(); const h = this[side].hand.obj; h.updateMatrix(); return out.multiplyMatrices(this.root.matrix, h.matrix); }
+  handMatrix(side, out = new THREE.Matrix4()) { this.root.updateMatrix(); const a = this[side]; return out.compose(a.base, a.hand.obj.quaternion, sc.set(1, 1, 1)).premultiply(this.root.matrix); }
   /** Carry an object. It eases from wherever it is into the grip, so pick-ups never pop. */
   hold(obj, side, { p, r, blend = 0.1, at = 'pinch' } = {}) {
     this.drop(obj); obj.updateMatrix(); m5.copy(this.handMatrix(side, m4)).invert().multiply(obj.matrix);
@@ -213,6 +401,8 @@ export class Character {
     if (r) { const s = this[side].side; h.q1 = new THREE.Quaternion().setFromEuler(new THREE.Euler(r[0], r[1] * s, r[2] * s, 'YXZ')); } else h.q1 = h.q0.clone();
     this.held.push(h); return h;
   }
+  /** A carried object's place in the hand, as a matrix. */
+  grasp(h, out) { const k = h.blend ? smooth(h.t / h.blend) : 1; return out.compose(A.copy(h.p0).lerp(h.p1, k), qb.copy(h.q0).slerp(h.q1, k), sc.set(1, 1, 1)); }
   drop(obj) { this.held = this.held.filter((h) => h.obj !== obj); }
   isHolding(obj) { return this.held.some((h) => h.obj === obj); }
   say(text, dur = Math.min(3.4, 0.9 + text.length * 0.045)) { this.talkT = dur; this.onSay?.(text, dur, this); }
@@ -241,7 +431,9 @@ export class Character {
     const sq = 1 + sp.squash.x * 0.09 + breathe * 0.005; this.chest.scale.set(1 / Math.sqrt(sq) + breathe * 0.003, sq, 1 / Math.sqrt(sq) + breathe * 0.007);
     this.chest.updateMatrix();
 
-    const dirL = Math.cos(this.root.rotation.y) * Math.sign(vx || 1);
+    // Keep the last step's direction as the stride settles to rest.
+    if (Math.abs(vx) > 0.01) this.walkDir = Math.sign(vx);
+    const dirL = Math.cos(this.root.rotation.y) * (this.walkDir ?? 1);
     this.legs.forEach((g, i) => {
       const ph = this.stride + i * Math.PI, fx = g.s * 0.095 + sp.hx.x * 0.75 + Math.sin(ph) * 0.13 * this.walkW * dirL, fy = Math.max(0, Math.cos(ph)) * 0.075 * this.walkW;
       g.f.position.set(fx, fy, 0.0); g.f.rotation.set(-fy * 2, g.s * 0.22, 0);
@@ -249,7 +441,31 @@ export class Character {
     });
 
     /* Arms */
-    for (const s of ['R', 'L']) { const a = this[s]; a.S.copy(this.shoulder[s]).applyMatrix4(this.chest.matrix); a.solve(a.S); if (a.garter) { a.garter.position.copy(a.S).lerp(a.elbow, 0.62); a.garter.quaternion.setFromUnitVectors(A.set(0, 0, 1), B.subVectors(a.elbow, a.S).normalize()); } }
+    for (const h of this.held) h.t += dt;
+    this.root.updateMatrix();
+    this.inv.copy(this.chest.matrix).invert();
+    for (const s of ['R', 'L']) {
+      const a = this[s];
+      a.S.copy(this.shoulder[s]).applyMatrix4(this.chest.matrix);
+      if (!this.ghost) this.fend(a, dt);
+      else a.push.set(0, 0, 0);
+      a.place(!this.ghost);
+    }
+    // Both hands must see this frame's vessels, including hand-to-hand transfers.
+    if (this.solids.length) this.carry();
+    for (const s of ['R', 'L']) {
+      const a = this[s];
+      if (!this.ghost) {
+        const bar = this.solids.length && this.near(s);
+        if (bar) a.settle(bar);
+        this.contact(a, s, dt);
+      }
+      a.solve(a.S, this.ghost ? null : this, dt);
+      if (!this.ghost) a.swing = damp(a.swing, a.swingTo ?? 0, 12, dt);
+      if (a.garter) { a.garter.position.copy(a.S).lerp(a.elbow, 0.62); a.garter.quaternion.setFromUnitVectors(A.set(0, 0, 1), B.subVectors(a.elbow, a.S).normalize()); }
+    }
+
+    this.carry();
 
     /* Head and eyes: eyes lead, head follows on a spring */
     const target = this.look ?? viewer;
@@ -274,10 +490,10 @@ export class Character {
     for (let i = 0; i <= 12; i++) { const u = i / 6 - 1, x = u * w, y = -0.074 + (u * u - 0.4) * 0.02 * F.smile, z = 0.1105 - x * x * 7 + (y + 0.074) * 0.2; mp.setXYZ(i * 2, x, y + 0.0022, z); mp.setXYZ(i * 2 + 1, x, y - 0.0025 - op * 0.03 * (1 - u * u), z - op * 0.006 * (1 - u * u)); }
     mp.needsUpdate = true;
 
-    /* Carried objects */
+  }
+  carry() {
     for (const h of this.held) {
-      h.t += dt; const k = h.blend ? smooth(h.t / h.blend) : 1; A.copy(h.p0).lerp(h.p1, k); qb.copy(h.q0).slerp(h.q1, k);
-      m5.multiplyMatrices(this.handMatrix(h.side, m4), new THREE.Matrix4().compose(A, qb, sc.set(1, 1, 1))); sc.copy(h.obj.scale); m5.decompose(h.obj.position, h.obj.quaternion, B); h.obj.scale.copy(sc);
+      this.grasp(h, m5); m5.premultiply(this.handMatrix(h.side, m4)); sc.copy(h.obj.scale); m5.decompose(h.obj.position, h.obj.quaternion, B); h.obj.scale.copy(sc);
     }
   }
 }
@@ -304,6 +520,15 @@ export const CAST = {
       for (const s of [-1, 1]) { k.ball(m.hair, 0.036, s * 0.062, 0.128, 0.068, { s: [1.35, 0.85, 0.95], rz: s * -0.5 }); k.ball(m.hair, 0.026, s * 0.108, 0.07, 0.046, { s: [0.7, 1.5, 1] }); k.ball(m.shirt, 0.0095, s * 0.12, -0.04, 0.004);
         k.torus(mat.brass, 0.0375, 0.0027, s * 0.0455, 0.03, 0.121, { ry: s * 0.2, seg: 32 }); k.tube(mat.brass, [[s * 0.083, 0.034, 0.113], [s * 0.112, 0.034, 0.07], [s * 0.122, 0.026, -0.004]], 0.0022, { seg: 6 }); }
       k.tube(mat.brass, [[-0.009, 0.034, 0.129], [0, 0.039, 0.132], [0.009, 0.034, 0.129]], 0.0025, { seg: 6 });
+    } },
+  /* a head of dark curls and a trimmed beard */
+  idris: { name: 'Idris', hairR: 0.62, skin: '#b87c52', vest: '#14525a', vestSheen: '#5cc0c4', bow: '#c98f2e', hair: '#1d1312', width: 0.97, height: 1.02, belly: 0.96, watch: true, blush: '#b0532f', browTilt: -0.02, browR: 0.0078, headW: 0.96, jaw: 0.98, nose: [0.78, 1.05, 1.2],
+    hairFn: (k, m) => {
+      const g = 2.3, r = seeded(41); k.add(m.hair, new THREE.SphereGeometry(1, 36, 20, Math.PI / 2 + g / 2, TAU - g, 0, Math.PI * 0.6), 0, 0.018, -0.008, { s: [0.12, 0.146, 0.13] }); k.add(m.hair, new THREE.SphereGeometry(1, 36, 12, 0, TAU, 0, Math.PI * 0.3), 0, 0.022, -0.006, { s: [0.121, 0.145, 0.132] });
+      for (let i = 0; i < 74; i++) { const v = (i + 0.5) / 74, a = i * 2.39996, e = Math.acos(1 - v * 0.98), x = Math.sin(e) * Math.cos(a), y = Math.cos(e), z = Math.sin(e) * Math.sin(a); if (z > 0.35 && y < 0.72) continue; k.ball(m.hair, 0.021 + r() * 0.008, x * 0.119, 0.024 + y * 0.14, z * 0.127 - 0.006, { seg: 9, seg2: 7 }); }
+      for (let i = 0; i <= 26; i++) { const t = (i / 13 - 1) * 1.72, w = Math.cos(t * 0.72); k.ball(m.hair, 0.0165 + 0.007 * w, Math.sin(t) * 0.1, -0.052 - 0.066 * w, 0.012 + Math.cos(t) * 0.078, { s: [0.95, 1.15, 0.8], seg: 10, seg2: 8 }); }
+      for (const s of [-1, 1]) for (const [x, y, z] of [[0.112, 0.012, 0.026], [0.11, -0.018, 0.026]]) k.ball(m.hair, 0.0155, s * x, y, z, { s: [0.55, 1.2, 0.95], seg: 10, seg2: 8 });
+      tash(k, m, [[0.003, -0.05, 0.122], [0.024, -0.053, 0.117], [0.045, -0.062, 0.103]], 0.0075, 0.004);
     } },
   /* waved blonde bob, red earrings and a clerk's green eyeshade */
   lucille: { name: 'Lucille', skin: '#e6ae8c', vest: '#23466b', vestSheen: '#7fb0dd', bow: '#b3282d', hair: '#d9a441', width: 0.93, height: 0.98, belly: 1.0, armR: 0.9, garter: '#1b1718', blush: '#e0604a', browTilt: 0.05, headW: 0.99, jaw: 0.9, nose: [0.6, 0.78, 0.85],

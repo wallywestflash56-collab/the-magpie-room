@@ -1,0 +1,78 @@
+/* Doors into the arcade */
+.entrances, .coin-actions, .coin-heading { display:flex; align-items:center; gap:12px }
+.entrances { flex-wrap:wrap }
+#coin-start { background:#143d38eb; border:1px solid #e1b56d; border-radius:5px; padding:15px 23px; font-size:26px; box-shadow:0 5px #0b2423 }
+#coin-start:hover { background:#245d55 }
+#start[hidden] + #coin-start, body:not([data-mode=walk]) #side #coin-shortcut, .at-coin #hud { display:none }
+#title.gone { visibility:hidden; transition:opacity .45s, visibility 0s .45s }
+[data-mode=title] #side, #prompt:not(.on) { visibility:hidden }
+#side #coin-shortcut { color:#ffdf9f }
+.card.coin-card { height:clamp(84px,12vh,116px) }
+.card.coin-card > span { inset:0; display:flex; flex-flow:column; justify-content:center; padding:0 16px;
+  background:linear-gradient(90deg,#132f2b 0%,#132f2bd9 32%,transparent 68%) }
+.card.coin-card canvas { width:76%; left:26% }
+.small.flat #coin-start { font-size:23px; padding:12px 20px }
+.small.tall .entrances { gap:10px }
+.small.tall .entrances button { font-size:21px; padding-inline:18px }
+.small.tall #title { overflow-y:auto; justify-content:safe center; padding-block:calc(var(--st) + 20px) calc(var(--sb) + 20px) }
+
+/* Same controls for the coin in the room and in quick play. */
+body:has(#pause[open]) #coin-dock { visibility:hidden }
+#coin-dock { position:fixed; left:50%; bottom:calc(var(--sb) + 24px); transform:translateX(-50%); display:grid;
+  gap:13px; justify-items:center; width:min(580px,95%); pointer-events:none }
+#coin-dock button { pointer-events:auto }
+#coin-readout { text-align:center; background:#1c100bee; border:1px solid #c99653; box-shadow:0 3px 12px #13090552;
+  border-radius:6px; padding:7px 20px 9px; max-width:100%; min-width:190px; overflow-wrap:anywhere; pointer-events:auto }
+#coin-readout:has(strong:empty) { visibility:hidden }
+#coin-dock:has(#coin-details[hidden]) .coin-actions::after { content:""; width:81px; order:2 }
+.small #coin-dock:has(#coin-details[hidden]) .coin-actions::after { display:none }
+#coin-readout strong { font:400 clamp(24px,4vh,34px)/1.2 Limelight,serif; color:#ffe3ab; display:block }
+#coin-label { display:block; font-size:20px; max-height:14vh; overflow-y:auto; white-space:pre-wrap; touch-action:pan-y; user-select:text }
+#coin-error:empty, .coin-dialog p:empty { display:none }
+#coin-error { background:#76211d; border-radius:4px; padding:8px 12px }
+.coin-actions { justify-content:center; gap:9px }
+.coin-actions button, .coin-heading button { min-height:48px; justify-content:center; padding:12px 18px }
+.coin-actions button:not(.pri), .coin-heading button { background:var(--paper); color:var(--ink); border-radius:5px; box-shadow:0 4px #8e6637 }
+.coin-actions button:not(.pri):hover, .coin-heading button:hover { background:#fff3d6 }
+#flip { min-width:168px; order:1 }
+#coin-details { order:2 }
+.coin-dialog { width:min(440px,calc(100% - 28px)); max-width:calc(100% - 28px);
+  max-height:calc(100dvh - var(--st) - var(--sb) - 30px); overflow:auto; margin:auto;
+  color:var(--ink); background:var(--paper); border:1px solid #c29352; border-radius:10px;
+  padding:clamp(15px,4vw,25px); box-shadow:0 12px 45px #13050280; touch-action:pan-y; overscroll-behavior:contain }
+.coin-dialog::backdrop { background:#120806aa }
+.coin-heading { justify-content:space-between; margin-bottom:14px }
+.coin-heading h2 { font:400 26px/1.1 Limelight,serif }
+.coin-heading button, .coin-dialog .coin-actions button:not(.pri) { background:#e6d1a8; box-shadow:none }
+.coin-dialog p { margin-block:9px; line-height:1.25; overflow-wrap:anywhere }
+.coin-dialog input, .coin-dialog textarea { width:100%; display:block; margin-top:4px; border:1px solid #8b704c; background:#fff9ef; color:var(--ink);
+  border-radius:4px; padding:10px; font:500 19px/1.3 var(--sans); user-select:text; -webkit-user-select:text }
+.coin-dialog label { display:block; margin-top:12px; font-weight:700 }
+.coin-dialog small { font-weight:500; margin-left:6px }
+.coin-dialog [role=alert] { color:var(--ox) }
+.coin-dialog :focus-visible { outline:3px solid var(--teal); outline-offset:2px }
+.coin-dialog .coin-actions { justify-content:flex-end; margin:17px 0 5px }
+.coin-dialog .btn { font-size:20px; color:var(--paper) }
+#report-output { max-height:45dvh; padding:12px; overflow:auto; touch-action:pan-y; background:#fff8e9;
+  border-radius:4px; user-select:text; -webkit-user-select:text; overflow-wrap:anywhere }
+#report-output h3 { color:var(--teal); font-size:28px }
+#report-output time { color:#685738; font-size:16px }
+#report-output ol { columns:6em; padding-left:2.2em; margin-top:8px }
+#report-output li { break-inside:avoid }
+.small.tall #coin-dock { gap:12px; bottom:calc(var(--sb) + 18px) }
+.small.tall #flip { min-width:0; padding-inline:12px }
+.small.tall #coin-dock button { font-size:18px; padding-inline:12px }
+.small.tall #coin-readout strong { font-size:26px }
+.small.tall #coin-readout { min-height:78px }
+.small #coin-dock kbd { display:none }
+.small.flat #coin-dock { left:auto; transform:none; right:calc(var(--sr) + 12px); bottom:calc(var(--sb) + 14px);
+  width:clamp(133px,21vw,190px); gap:9px; align-content:end; max-height:calc(100dvh - 74px - var(--st) - var(--sb)) }
+.small.flat #coin-readout { min-width:0; width:100%; padding:6px; max-height:calc(100dvh - 246px - var(--st) - var(--sb)); overflow:auto; touch-action:pan-y }
+.small.flat #coin-readout strong { font-size:21px }
+.small.flat #coin-label { font-size:17px; max-height:none; overflow:visible }
+.small.flat #coin-dock .coin-actions { width:100%; display:grid; grid-template-columns:1fr; gap:8px }
+.small.flat #coin-dock button { padding:9px; min-height:44px; min-width:0; font-size:18px }
+.small.flat #coin-dock #flip { order:3; font-size:21px }
+@media(max-height:350px){.small.flat #coin-readout { position:fixed; top:12px; left:10px; width:126px; max-height:85dvh }}
+@media(max-width:375px){ .coin-dialog .coin-actions button, .coin-heading button { font-size:17px; padding:10px } }
+@media(prefers-reduced-motion:reduce){ #veil, #title.gone, .card, .card canvas { transition:none } }

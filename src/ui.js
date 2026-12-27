@@ -29,7 +29,14 @@ export class UI {
   mode(m) { document.body.dataset.mode = m; this.over = false; }
   /** Which part of a small screen the buttons leave open for the table, as fractions of the picture. */
   open() {
-    const F = view.free, W = view.w, H = view.h, p = $('panel'); if (!view.fit) return; if (view.tall || !view.small) { const top = view.small ? $('purse').offsetHeight + 66 : 100, end = p.classList.contains('on') ? p.offsetTop : H - 40; Object.assign(F, { x: 0, w: 1, y: top / H, h: Math.max(0.3, (end - top) / H) }); return; }
+    const F = view.free, W = view.w, H = view.h, p = $('panel'); if (!view.fit) return;
+    if (document.body.classList.contains('at-coin')) {
+      if (view.tall) {
+        const top = $('side').offsetTop + $('side').offsetHeight + 8;
+        Object.assign(F, { x: 0, w: 1, y: top / H, h: Math.max(0.3, ($('coin-dock').offsetTop - top) / H) });
+      } else Object.assign(F, { x: 0.04, w: 0.73, y: 0.02, h: 0.96 });
+      return;
+    } if (view.tall || !view.small) { const top = view.small ? $('purse').offsetHeight + 66 : 100, end = p.classList.contains('on') ? p.offsetTop : H - 40; Object.assign(F, { x: 0, w: 1, y: top / H, h: Math.max(0.3, (end - top) / H) }); return; }
     const m = p.querySelector('.menu'), a = 158, b = m ? m.offsetWidth + 24 : 158; Object.assign(F, { x: a / W, w: Math.max(0.3, (W - a - b) / W), y: 0.1, h: p.querySelector(':scope > p, :scope > .hist') ? 0.77 : 0.86 });
   }
   /** Money in hand, or, once the cashier has lent you some, what you owe with the chips you can still play underneath. */
@@ -43,7 +50,10 @@ export class UI {
   sound(m) { for (const b of document.querySelectorAll('.snd')) { b.textContent = m ? 'Sound off' : 'Sound on'; b.setAttribute('aria-pressed', !m); } $('pause').classList.toggle('muted', m); }
   key(e) { const k = e.code === 'Space' ? 'Space' : e.key.toUpperCase(); const f = this.keys[k]; if (f) { f(); return true; } return k === 'Space'; }
   panel(st, u) {
-    const p = $('panel'); $('leave').hidden = !u?.leave; if (!u) { p.classList.remove('on'); this.keys = {}; this.html = ''; return; } this.fns = []; this.keys = {}; const reg = (k, f, on = true) => { this.fns.push(f); if (k && on) this.keys[k.toUpperCase() === 'SPACE' ? 'Space' : k.toUpperCase()] = f; return this.fns.length - 1; };
+    const p = $('panel'); $('leave').hidden = !u?.leave; if (!u || u.custom) {
+      p.classList.remove('on'); p.replaceChildren(); this.keys = {}; this.html = '';
+      if (u?.custom) this.open(); return;
+    } this.fns = []; this.keys = {}; const reg = (k, f, on = true) => { this.fns.push(f); if (k && on) this.keys[k.toUpperCase() === 'SPACE' ? 'Space' : k.toUpperCase()] = f; return this.fns.length - 1; };
     const hist = u.hist?.length ? `<span class="hist">${u.hist.map(([n, c]) => `<u class="${c}">${n}</u>`).join('')}</span>` : '';
     let h = `<div class="info">${u.rows.map(([a, b, on]) => `<span class="${on ? 'act' : ''}">${a ? `<em>${esc(a)}</em>` : ''}<strong>${esc(b)}</strong></span>`).join('')}${u.chips ? '' : hist}${u.note ? `<span class="note">${esc(say(u.note))}</span>` : ''}</div>`;
     if (u.menu) h += `<div class="menu">${u.menu.map(([n, pr, k, f, on]) => `<button data-i="${reg(k, f, on)}" ${on ? '' : 'disabled'}><kbd>${k}</kbd><span>${esc(n)}</span><b>$${pr}</b></button>`).join('')}</div>`;

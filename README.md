@@ -6,14 +6,15 @@ A tiny first-person casino that runs in your browser. Play money only: nothing t
 
 ![Lucille, the cashier, at her kiosk](docs/kiosk.jpg)
 
-One small room, five people who work there, and you.
+One small room, six people who work there, and you.
 
 - **Blackjack, roulette and baccarat**, each with a dealer who actually deals the cards and spins the wheel
 - **Four slot machines** with levers to pull
+- **Idris**, who flips a coin for you, for free, as often as you like
 - **A bar** where every drink has its own trick, from a flaming Blue Blazer to Moroccan mint tea poured from a great height
 - **Lucille**, who might lend you money when you go broke, if you beg. She remembers what you owe.
 - Works with mouse and keyboard, or on a phone: sideways you walk around, upright you pick a game from a menu
-- Light on your machine: it runs at a steady 30 frames per second
+- Light on your machine: it runs at a steady 30 frames per second, and faster only while you walk around with a mouse
 
 | | |
 |---|---|
@@ -32,7 +33,8 @@ To host it yourself, use `the-magpie-room-web.zip` instead: unzip it on any web 
 | Key | Does |
 |---|---|
 | W A S D | Walk (Shift to hurry) |
-| Mouse | Look around |
+| Mouse | Look around. Click to walk to what you are looking at, or hold the right button to walk |
+| C | Straight to the coin flip |
 | E | Sit down, get up |
 | Space | Deal, spin, pull; hold to speed things up |
 | M | Sound |
