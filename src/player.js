@@ -50,20 +50,24 @@ export class Player {
     this.cam = camera; this.dom = dom; this.colliders = colliders; this.pos = new THREE.Vector3(-2.4, 0, 2.6); this.vel = new THREE.Vector3(); this.yaw = -0.45; this.pitch = -0.06; this.ty = this.yaw; this.tp = this.pitch; this.keys = new Set(); this.bob = 0; this.mode = 'walk'; this.tipsy = 0; this.sens = 1; this.mouse = { x: 0, y: 0 }; this.stick = { x: 0, y: 0, run: false }; this.path = null; this.shift = { x: 0, y: 0 }; this.zoom = { z: 1, x: 0, y: 0, tz: 1, tx: 0, ty: 0 };
     const S = (z = 1, f = 0.62) => new Spring(0, f, z); this.cp = [S(), S(), S()]; this.cl = [S(), S(), S()]; this.fov = S(1, 0.7); this.fov.x = this.fov.goal = 66; this.mx = 0; this.my = 0; this.roll = 0;
     addEventListener('keydown', (e) => { if (e.repeat || e.target.closest?.('dialog[open]')) return; this.keys.add(e.code); }); addEventListener('keyup', (e) => this.keys.delete(e.code)); addEventListener('blur', () => { this.keys.clear(); this.ahead = this.drag = false; });
-    addEventListener('mousemove', (e) => { this.aim(e); if (this.mode !== 'walk') return; if (document.pointerLockElement === dom || this.drag) { if (this.stray(e)) return; const k = (document.pointerLockElement ? 0.0021 : 0.0042) * this.sens; this.turnBy(e.movementX * k, e.movementY * k); this.moved = (this.moved ?? 0) + Math.abs(e.movementX) + Math.abs(e.movementY); } });
+    addEventListener('mousemove', (e) => {
+      this.aim(e); if (this.mode !== 'walk') return;
+      const caught = document.pointerLockElement === dom; if (!caught && !this.drag && (e.target !== dom || touch.on || !this.canLock?.())) return;
+      const dx = e.movementX, dy = e.movementY; if (Math.hypot(dx, dy) > 700) return; // no hand does that between two reports: it is the browser putting the pointer back
+      const k = (caught ? 0.0021 : 0.003) * this.sens; this.turnBy(dx * k, dy * k); this.moved = (this.moved ?? 0) + Math.abs(dx) + Math.abs(dy);
+      if (this.path) this.path.mine = true; // whoever moves the mouse decides where to look
+    });
     dom.addEventListener('mousedown', (e) => { if (e.button === 2) this.ahead = true; else if (e.button === 0) { this.drag = true; this.moved = 0; } }); addEventListener('mouseup', (e) => { if (e.button === 2) this.ahead = false; else if (e.button === 0) this.drag = false; });
   }
   aim(e) { this.mouse.x = clamp((e.clientX - pic.x) / pic.w) * 2 - 1; this.mouse.y = -(e.clientY / pic.h) * 2 + 1; }
-  /** Browsers now and then report one enormous jump out of nowhere, which used to throw the view across the room. A real flick builds up over a few reports. */
-  stray(e) { const d = Math.hypot(e.movementX, e.movementY), odd = d > 180 && d > 8 * ((this.pace ?? 0) + 12); this.pace = (this.pace ?? 0) * 0.6 + Math.min(d, 180) * 0.4; return odd; }
-  /** Without a captured mouse, holding it towards a side of the picture turns that way, so looking around never needs a button. */
+  /** Until the browser captures the mouse, it turns the view all the same, and resting it against a side of the picture keeps turning. */
   steer(dt) {
-    if (!this.uncaught || touch.on || this.drag || document.pointerLockElement || !document.hasFocus()) return; const push = (v, still) => Math.sign(v) * clamp((Math.abs(v) - still) / (1 - still)) ** 1.6, x = push(this.mouse.x, 0.3), y = push(this.mouse.y, 0.45); if (x || y) this.turnBy(x * 2.5 * this.sens * dt, -y * 1.2 * this.sens * dt);
+    if (touch.on || this.drag || document.pointerLockElement || !this.canLock?.() || !document.hasFocus()) return; const push = (v) => Math.sign(v) * clamp((Math.abs(v) - 0.86) / 0.14), x = push(this.mouse.x), y = push(this.mouse.y); if (x || y) this.turnBy(x * 2.2 * this.sens * dt, -y * 1.1 * this.sens * dt);
   }
-  /** Capture the mouse, asking for its own movement without the system's acceleration. Browsers refuse for about a second after Esc, so try once more; if they refuse for good, `steer` takes over. */
+  /** Capture the mouse, asking for its own movement without the system's acceleration. Browsers refuse for about a second after Esc, so try once more, and again on every click. */
   lock(again) {
-    if (touch.on) return; const no = () => { if (document.pointerLockElement) return; if (again) { this.uncaught = true; return; } setTimeout(() => { if (this.canLock?.() && !document.pointerLockElement) this.lock(true); }, 1300); }, dom = this.dom; if (!dom.requestPointerLock) { this.uncaught = true; return; }
-    const ask = (o) => { try { return Promise.resolve(dom.requestPointerLock(o)); } catch (e) { return Promise.reject(e); } }; ask({ unadjustedMovement: true }).catch((e) => (e?.name === 'NotSupportedError' ? ask() : Promise.reject(e))).then(() => { this.uncaught = false; }, no);
+    if (touch.on || document.pointerLockElement) return; const no = () => { if (!again) setTimeout(() => { if (this.canLock?.()) this.lock(true); }, 1300); }, dom = this.dom; if (!dom.requestPointerLock) return;
+    const ask = (o) => { try { return Promise.resolve(dom.requestPointerLock(o)); } catch (e) { return Promise.reject(e); } }; ask({ unadjustedMovement: true }).catch((e) => (e?.name === 'NotSupportedError' ? ask() : Promise.reject(e))).catch(no);
   }
   // Direct input reaches the next frame. Only scripted turns ease toward a target.
   turnBy(dx, dy) {
@@ -111,7 +115,7 @@ export class Player {
   /** One step along the path: the speed to walk at, turning the head towards the way ahead unless a finger is looking elsewhere. */
   follow(dt) {
     const P = this.path, a = P.points[0], dx = a.x - this.pos.x, dz = a.z - this.pos.z, d = Math.hypot(dx, dz), last = P.points.length === 1; P.slow = Math.hypot(this.vel.x, this.vel.z) > 0.25 ? 0 : (P.slow ?? 0) + dt;
-    const turn = (x, z, k) => { if (performance.now() - (this.looked ?? -1e9) < 900) return; this.ty = this.yaw + (mod(Math.atan2(-x, -z) - this.yaw + Math.PI, TAU) - Math.PI) * Math.min(1, k * dt * 4); this.tp = damp(this.tp, -0.1, 3, dt); };
+    const turn = (x, z, k) => { if (P.mine || performance.now() - (this.looked ?? -1e9) < 900) return; this.ty = this.yaw + (mod(Math.atan2(-x, -z) - this.yaw + Math.PI, TAU) - Math.PI) * Math.min(1, k * dt * 4); this.tp = damp(this.tp, -0.1, 3, dt); };
     if (d < (last ? 0.08 : 0.22) || P.slow > 1.2) { if (!last && P.slow <= 1.2) { P.points.shift(); return [this.vel.x, this.vel.z]; } this.path = null; P.done?.(d < 0.6); return [0, 0]; }
     if (last && d < 0.9 && P.face) turn(P.face.x - this.pos.x, P.face.z - this.pos.z, 1.7); else turn(dx, dz, 1); const v = last ? Math.min(2.5, 0.35 + d * 2.6) : 2.5; return [(dx / d) * v, (dz / d) * v];
   }
