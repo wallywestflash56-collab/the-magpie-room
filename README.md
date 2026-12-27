@@ -2,7 +2,7 @@
 
 A tiny first-person casino that runs in your browser. Play money only: nothing to buy, no ads, no tracking, no accounts.
 
-**[Play it now](https://noretreat.itch.io/the-magpie-room)** · **[Download the latest release](https://github.com/wallywestflash56-collab/the-magpie-room/releases/latest)**
+**[Get it for your computer](https://github.com/wallywestflash56-collab/the-magpie-room/releases/latest/download/the-magpie-room.html)** · **[Get the Android app](https://github.com/wallywestflash56-collab/the-magpie-room/releases/latest/download/the-magpie-room.apk)** · [All downloads](https://github.com/wallywestflash56-collab/the-magpie-room/releases/latest)
 
 ![Lucille, the cashier, at her kiosk](docs/kiosk.jpg)
 
@@ -25,6 +25,8 @@ One small room, six people who work there, and you.
 
 1. Get `the-magpie-room.html` from the [latest release](https://github.com/wallywestflash56-collab/the-magpie-room/releases/latest).
 2. Double-click it. The whole game is in that one file, music included.
+
+On an Android phone, get `the-magpie-room.apk` from the same page and open it. It needs Android 7 or newer.
 
 To host it yourself, use `the-magpie-room-web.zip` instead: unzip it on any web host.
 
