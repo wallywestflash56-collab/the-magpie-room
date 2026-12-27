@@ -36,4 +36,4 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" out/* --title "The Magpie Room $GITHUB_REF_NAME" --generate-notes --verify-tag
+        run: gh release upload "$GITHUB_REF_NAME" out/* --clobber || gh release create "$GITHUB_REF_NAME" out/* --title "The Magpie Room $GITHUB_REF_NAME" --generate-notes --verify-tag

@@ -108,8 +108,9 @@ export class Player {
       c.position.set(this.pos.x + cs * bx, EYE + by + Math.sin(t * 1.3) * 0.003, this.pos.z - sn * bx); this.roll = damp(this.roll, -s * 0.011 * w, 6, dt); c.rotation.set(this.pitch + wob2, this.yaw + wob, this.roll + wob * 0.8, 'YXZ'); c.fov = damp(c.fov, lens(66 + (run > 1 && v > 2 ? 4 : 0), pic.lens).fov, 5, dt);
       if (this.ret) { this.ret.t += dt / 0.7; const q = this.ret.t >= 1 ? 1 : 1 - (1 - this.ret.t) ** 3; c.position.lerpVectors(this.ret.p, c.position.clone(), q); if (q === 1) this.ret = null; }
     } else {
-      const a = pic.lens, { p, look } = this.view, z = pic.fit ? fitted(this.baseFov, p.distanceTo(look), this.view.half ?? 0.7, a) : lens(this.baseFov * (a < WIDE ? 1.22 : 1), a); this.back = z.back; ['x', 'y', 'z'].forEach((k, i) => { this.cp[i].goal = look[k] + (p[k] - look[k]) * z.back; this.cp[i].step(dt); this.cl[i].step(dt); }); this.mx = damp(this.mx, touch.on || this.view.fixed ? 0 : this.mouse.x, 4, dt); this.my = damp(this.my, touch.on || this.view.fixed ? 0 : this.mouse.y, 4, dt); this.fov.goal = z.fov; c.fov = this.fov.step(dt);
-      c.position.set(this.cp[0].x, this.cp[1].x + Math.sin(t * 1.2) * 0.0025, this.cp[2].x); c.lookAt(this.cl[0].x, this.cl[1].x, this.cl[2].x); c.rotateY(-this.mx * 0.075 + wob); c.rotateX(this.my * 0.045 + wob2); c.rotateZ(wob * 0.8);
+      const a = pic.lens, { p, look } = this.view, z = pic.fit ? fitted(this.baseFov, p.distanceTo(look), this.view.half ?? 0.7, a) : lens(this.baseFov * (a < WIDE ? 1.22 : 1), a); this.back = z.back; ['x', 'y', 'z'].forEach((k, i) => { this.cp[i].goal = look[k] + (p[k] - look[k]) * z.back; this.cp[i].step(dt); this.cl[i].step(dt); }); this.mx = damp(this.mx, touch.on || this.view.fixed ? 0 : this.mouse.x, 7, dt); this.my = damp(this.my, touch.on || this.view.fixed ? 0 : this.mouse.y, 7, dt); this.fov.goal = z.fov; c.fov = this.fov.step(dt);
+      c.position.set(this.cp[0].x, this.cp[1].x + Math.sin(t * 1.2) * 0.0025, this.cp[2].x); c.lookAt(this.cl[0].x, this.cl[1].x, this.cl[2].x); c.rotateY(-this.mx * 0.014 + wob); c.rotateX(this.my * 0.009 + wob2); // only a hint: what you point at must not slide away
+      c.rotateZ(wob * 0.8);
     }
     this.frame(dt); c.updateProjectionMatrix(); c.updateMatrixWorld();
   }

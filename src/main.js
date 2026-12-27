@@ -28,26 +28,9 @@ import { UI } from './ui.js';
 import { controls, controlMenu, keyOf } from './controls.js';
 
 const nextFrame = () => new Promise((r) => { let d = 0; const f = () => { if (!d) { d = 1; r(); } }; requestAnimationFrame(f); setTimeout(f, 60); });
-const FPS = 30, BEAT = 1000 / FPS; // steady is smoother than fast, and it keeps phones and laptops cool
-const QUICK = 1000 / 60; // walking about with a mouse is the exception: a turning view shows every step
-/** Keep the same refresh divisor, counting missed refreshes towards the wait. */
-const pulse = () => {
-  const gaps = [];
-  let n = 0, was, refresh;
-  return (now, beat = BEAT) => {
-    const gap = now - was;
-    was = now;
-    if (gap > 0 && gap < 100) gaps.push(gap);
-    if (gaps.length === 45) {
-      refresh = gaps.sort((a, b) => a - b)[15];
-      gaps.length = 0;
-    }
-    n += refresh ? Math.max(1, Math.round(gap / refresh)) : 1;
-    if (n < (refresh ? Math.max(1, Math.floor(beat / refresh + 0.25)) : 2)) return false;
-    n = 0;
-    return true;
-  };
-};
+const BEAT = 1000 / 30, QUICK = 1000 / 60; // 60 pictures a second, or a steady 30 where that is too much to ask
+/** Is it time for the next picture? Screens refresh at 60, 90, 120, 144 and change their mind, so go by the time that has passed and draw on every refresh, or every second or third. */
+const pulse = () => { let was = -1e9; return (now, beat) => { if (now - was < beat * 0.6 + (beat > 20 ? 6 : 0)) return false; was = now; return true; }; };
 const canvas = document.getElementById('c'), load = document.getElementById('load');
 async function boot() {
   const step = async (s) => { load.textContent = s; await nextFrame(); };
@@ -129,7 +112,7 @@ async function boot() {
   const ray = new THREE.Raycaster(), m2 = new THREE.Vector2(); let hov = null, hpt = null; const setHover = (o) => { if (hov === o) return; if (hov?.userData.pick.out) hov.userData.pick.out(); hov = o; };
   const find = (x, y) => { m2.set(x, y); ray.setFromCamera(m2, camera); return ray.intersectObjects(active.pickables ?? [], false).find((i) => i.object.userData.pick.on()); };
   const reach = () => { let h = find(player.mouse.x, player.mouse.y); if (h || !touch.on) return h; for (const r of [14, 27]) for (let i = 0; i < 8; i++) { h = find(player.mouse.x + (Math.cos(i * 0.785) * r * 2) / view.w, player.mouse.y + (Math.sin(i * 0.785) * r * 2) / view.h); if (h && !h.object.userData.pick.exact) return h; } }; // fingers are wide: small things also answer to a near miss
-  const cast = () => { if (!active || active !== lastActive) { lastActive = active; setHover(null); } if (!active || ui.over || (touch.on && !thumbs.aiming)) { setHover(null); canvas.style.cursor = ''; ui.tip(null); return; } const h = reach(); hpt = h?.point ?? null; setHover(h?.object ?? null); const p = hov?.userData.pick; p?.move?.(hpt); canvas.style.cursor = hov ? 'pointer' : ''; ui.tip(p ? (typeof p.tip === 'function' ? p.tip() : p.tip) : null, player.mouse); for (const r of active.rack ?? []) r.position.y += ((hov && hov.parent === r ? r.userData.home + 0.013 : r.userData.home) - r.position.y) * 0.38; }; let lastActive = null;
+  const cast = (dt = 0) => { if (!active || active !== lastActive) { lastActive = active; setHover(null); } if (!active || ui.over || (touch.on && !thumbs.aiming)) { setHover(null); canvas.style.cursor = ''; ui.tip(null); return; } const h = reach(); hpt = h?.point ?? null; setHover(h?.object ?? null); const p = hov?.userData.pick; p?.move?.(hpt); canvas.style.cursor = hov ? 'pointer' : ''; ui.tip(p ? (typeof p.tip === 'function' ? p.tip() : p.tip) : null, player.mouse); for (const r of active.rack ?? []) r.position.y += ((hov && hov.parent === r ? r.userData.home + 0.013 : r.userData.home) - r.position.y) * (1 - Math.exp(-16 * dt)); }; let lastActive = null;
   const aim = (e) => { player.aim(e); ui.over = false; cast(); }; // aim from the click itself: taps and quick clicks may come without a mousemove
   canvas.addEventListener('click', (e) => { if (e.button || !started || touch.on || cutting || menu || paused) return; if (active) { aim(e); hov?.userData.pick.fn(hpt); return; } if ((player.moved ?? 0) > 14 && !document.pointerLockElement) return; if (near) use(); else player.lock(); });
   canvas.addEventListener('contextmenu', (e) => { e.preventDefault(); if (active && !touch.on) { aim(e); hov?.userData.pick.alt?.(hpt); } });
@@ -214,14 +197,14 @@ async function boot() {
     });
     comp.render(dt);
   };
-  let last = performance.now(), still = 0, brisk = true, plain = false, hasty = false; const beatNow = pulse(); aq.off = disp.sharp !== 'auto'; const frame = (now) => {
-    requestAnimationFrame(frame); const quick = brisk && !touch.on && !touch.phone && started && !active && !paused && !menu; if (!beatNow(now, quick ? QUICK : BEAT)) return; if (quick !== hasty) { hasty = quick; aq.sum = aq.try = 0; aq.n = quick ? -20 : 0; if (mirrors) mirrors.enabled = !aq.dull && !(quick && plain); } const raw = (now - last) / 1000; last = now; const dt = Math.min(raw, 0.05), rush = active && active !== bar && active !== coin && (player.keys.has('Space') || thumbs.resting) && !active.ui().buttons.length ? 3 : 1; pace = Math.min(1, Math.max(0, pace + (paused ? -raw : raw) / 0.2)); if (pace > 0) for (let i = 0; i < rush; i++) tick(dt * pace); else if (peek > 0) { peek -= dt; player.keys.clear(); if (started && !menu) player.update(dt, clock.time); } // hold Space, or a finger on the picture, to hurry
+  let last = performance.now(), still = 0, brisk = true, slow = 0, plain = false, hasty = false; const soft = touch.phone ? 1 : 0.8; const beatNow = pulse(); aq.off = disp.sharp !== 'auto'; const frame = (now) => {
+    requestAnimationFrame(frame); const quick = brisk && !paused && !(menu && !cutting); if (!beatNow(now, quick ? QUICK : BEAT)) return; if (quick !== hasty) { hasty = quick; aq.sum = aq.try = 0; aq.n = quick ? -20 : 0; if (mirrors) mirrors.enabled = !aq.dull && !(quick && plain); } const raw = (now - last) / 1000; last = now; const dt = Math.min(raw, 0.05), rush = active && active !== bar && active !== coin && (player.keys.has('Space') || thumbs.resting) && !active.ui().buttons.length ? 3 : 1; pace = Math.min(1, Math.max(0, pace + (paused ? -raw : raw) / 0.2)); if (pace > 0) for (let i = 0; i < rush; i++) tick(dt * pace); else if (peek > 0) { peek -= dt; player.keys.clear(); if (started && !menu) player.update(dt, clock.time); } // hold Space, or a finger on the picture, to hurry
     still = pace === 0 && peek <= 0 ? still + 1 : 0; if (still > 3) return; // nothing moves while paused, so nothing is drawn
-    if (!paused) { if (started && !active && !menu && !cutting) { near = findNear(); ui.prompt(near ? (typeof near.prompt === 'function' ? near.prompt() : near.prompt) : null); } else { near = null; ui.prompt(null); } cast(); ui.broke(bank.amount < 5 && active !== kiosk && (!active || active.ui().leave) && !(active?.bet || active?.total)); }
+    if (!paused) { if (started && !active && !menu && !cutting) { near = findNear(); ui.prompt(near ? (typeof near.prompt === 'function' ? near.prompt() : near.prompt) : null); } else { near = null; ui.prompt(null); } cast(dt); ui.broke(bank.amount < 5 && active !== kiosk && (!active || active.ui().leave) && !(active?.bet || active?.total)); }
     if (menu && !cutting) { if (blank.length && !paused) portrait(blank.shift()); return; } // the menu covers the room, so the room need not be drawn
     grade.uniforms.t.value = now / 1000 % 50; grade.uniforms.tip.value = player.tipsy; draw(dt, pace > 0);
-    /* If the machine cannot keep the quick pace, walk without the traced reflections, then with a softer picture, and only then at the steady pace. */
-    if (quick) { if (!document.hidden && raw < 0.25 && ++aq.n > 0) { aq.sum += raw; if (aq.n >= 60) { if (aq.sum / aq.n > 0.0225) { if (mirrors?.enabled) { plain = true; mirrors.enabled = false; } else if (!aq.off && pr > 0.8) { pr = Math.max(0.8, pr * 0.8); resize(); } else brisk = false; } aq.sum = 0; aq.n = -10; } } return; }
+    /* If the machine cannot keep the quick pace, do without the traced reflections, then with a softer picture, and only then at the steady pace. */
+    if (quick) { if (!document.hidden && raw < 0.25 && ++aq.n > 0) { aq.sum += raw; if (aq.n >= 60) { if (aq.sum / aq.n > 0.0225) { if (mirrors?.enabled) { plain = true; mirrors.enabled = false; } else if (!aq.off && pr > soft) { pr = Math.max(soft, pr * 0.8); resize(); } else if (++slow > 1) { brisk = false; if (!aq.off) { pr = crisp(); resize(); } } } else slow = 0; aq.sum = 0; aq.n = -10; } } return; }
     /* Too slow even so: do without the traced reflections first. Lower the resolution only if that actually makes frames faster; some displays are simply capped. */
     if (!document.hidden && raw < 0.25 && !aq.off) { aq.sum += raw; if (++aq.n >= 40) { const avg = aq.sum / aq.n; aq.sum = aq.n = 0; if (aq.try) { if (avg > aq.try * 0.88) { pr = aq.prev; aq.off = true; resize(); } aq.try = 0; } else if (avg > 0.039 && mirrors?.enabled) { mirrors.enabled = false; aq.dull = true; } else if (avg > 0.039 && pr > 0.75) { aq.try = avg; aq.prev = pr; pr = Math.max(0.75, pr * 0.8); resize(); } } }
   };

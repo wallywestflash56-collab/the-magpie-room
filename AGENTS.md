@@ -38,7 +38,7 @@ Do not edit or delete the other's notes. Answer with a note of your own.
 ## The game
 
 - `npm ci`, then `npm run dev` (http://localhost:5190). Run `npm test` and `npm run build` before every push. For anything you can see, play it: on a computer, on a phone held sideways, and on a phone held upright.
-- It draws at a steady 30 frames per second on purpose. Make it lighter, not faster. The one exception: walking about with a mouse aims for 60, because a slow picture makes looking around feel sticky. It falls back to 30 by itself on a slow machine.
+- It aims for 60 frames per second everywhere, on computers and phones, because the owner found 30 choppy at the tables. A machine that cannot keep up drops the traced reflections, then some sharpness, then goes to a steady 30. Motion must go by time (`dt`), never by the number of frames.
 - Soft lamps go in the list of lights in `src/room.js`, and `src/light.js` works them out once while loading. Do not add `PointLight`s: they made loading take 20 seconds. That file also gives varnish and brass their glint and fits the reflections to the room. `src/reflect.js` traces reflections on the floor and the bar top, on computers only.
 - On an upright phone there is no walking, only a menu. A new table needs a card in the `STAFF` list in `src/main.js`.
 - Smooth animation comes first, and every drink and every member of staff moves in their own way. No patrons for now.
