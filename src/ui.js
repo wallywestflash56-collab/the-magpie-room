@@ -1,3 +1,4 @@
+import { keyName } from './controls.js';
 import { view } from './view.js';
 import { touch } from './touch.js';
 const $ = (id) => document.getElementById(id), esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -20,7 +21,7 @@ export class UI {
   settings(set, fn) { for (const k in set) { const e = $('v-' + k), show = () => { e.style.setProperty('--v', (e.value - e.min) / (e.max - e.min)); e.nextElementSibling.textContent = e.value + '%'; }; e.value = Math.round(set[k] * 100); show(); e.addEventListener('input', () => { show(); fn(k, e.value / 100); }); } }
   /** The Display half of the pause menu. fn(name, value) hears every change; reset() returns the normal values. */
   display(set, fn, reset) {
-    const range = ['wide', 'bright'], picks = [...document.querySelectorAll('.pick input')], put = (k, v) => { const e = $('v-' + k); e.value = Math.round(v * 100); e.style.setProperty('--v', (e.value - e.min) / (e.max - e.min)); e.nextElementSibling.textContent = e.value + '%'; };
+    const range = ['wide', 'bright'], picks = [...document.querySelectorAll('.pick input:not([name^="c-"])')], put = (k, v) => { const e = $('v-' + k); e.value = Math.round(v * 100); e.style.setProperty('--v', (e.value - e.min) / (e.max - e.min)); e.nextElementSibling.textContent = e.value + '%'; };
     const show = (s) => { for (const k of range) put(k, s[k]); for (const p of picks) p.checked = s[p.name] === p.value; }; show(set);
     for (const k of range) $('v-' + k).addEventListener('input', (e) => { const v = e.target.value / 100; put(k, v); fn(k, v); }); for (const p of picks) p.addEventListener('change', () => fn(p.name, p.value)); $('normal').addEventListener('click', () => show(reset())); $('full').addEventListener('click', () => this.onFull?.());
   }
@@ -44,7 +45,7 @@ export class UI {
   result(n) { const e = $('last'); e.textContent = n > 0 ? `Last round: won $${n}` : n < 0 ? `Last round: lost $${-n}` : 'Last round: even'; }
   toast(s) { const e = $('toast'); e.textContent = s; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); }
   caption(n, s, d) { const e = $('cap'); e.innerHTML = `<b>${esc(n)}</b> ${esc(s).replace(/\w+-\w+/g, '<span>$&</span>')}`; e.classList.add('on'); clearTimeout(this.ct); this.ct = setTimeout(() => e.classList.remove('on'), d * 1000 + 700); }
-  prompt(s) { if (s === this.ps) return; this.ps = s; const e = $('prompt'); if (s) e.innerHTML = `<kbd>E</kbd><span>${esc(s)}</span>`; e.classList.toggle('on', !!s); }
+  prompt(s) { if (s === this.ps) return; this.ps = s; const e = $('prompt'); if (s) e.innerHTML = `<kbd>${esc(keyName('use'))}</kbd><span>${esc(s)}</span>`; e.classList.toggle('on', !!s); }
   tip(s, m) { const e = $('tip'); if (s) { if (s !== this.ts) e.textContent = s; const x = (m.x * 0.5 + 0.5) * view.w, y = (0.5 - m.y * 0.5) * view.h; e.style.transform = touch.on ? `translate(${Math.max(8, Math.min(x - e.offsetWidth / 2, view.w - e.offsetWidth - 8))}px,${Math.max(8, y - 84)}px)` : `translate(${Math.min(x + 16, view.w - e.offsetWidth - 10)}px,${Math.max(8, y - 40)}px)`; } if (!!s !== !!this.ts) e.classList.toggle('on', !!s); this.ts = s; }
   broke(on) { if (on !== this.ln) { this.ln = on; $('broke').hidden = !on; } }
   sound(m) { for (const b of document.querySelectorAll('.snd')) { b.textContent = m ? 'Sound off' : 'Sound on'; b.setAttribute('aria-pressed', !m); } $('pause').classList.toggle('muted', m); }

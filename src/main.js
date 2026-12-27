@@ -25,6 +25,7 @@ import { bakeLight, fitReflections, live } from './light.js';
 import { Reflections } from './reflect.js';
 import { touch, Thumbs, route } from './touch.js';
 import { UI } from './ui.js';
+import { controls, controlMenu, keyOf } from './controls.js';
 
 const nextFrame = () => new Promise((r) => { let d = 0; const f = () => { if (!d) { d = 1; r(); } }; requestAnimationFrame(f); setTimeout(f, 60); });
 const FPS = 30, BEAT = 1000 / FPS; // steady is smoother than fast, and it keeps phones and laptops cool
@@ -64,7 +65,7 @@ async function boot() {
   const ui = new UI(), fx = new FX(scene), hands = new PlayerHands(scene, camera); let phase = null, house = 1, active = null, override = null, stored = null; try { stored = JSON.parse(localStorage.getItem('magpie-room')); } catch { /* storage can be blocked */ }
   const set = { music: 0.7, sfx: 0.8, look: 1 }; for (const k in set) if (Number.isFinite(stored?.set?.[k])) set[k] = stored.set[k];
   const NORMAL = { wide: 1, bright: 1, bars: 'wide', sharp: 'auto' }, HANDS = ['left', 'right'], SHARP = { auto: 1, low: 0.65, normal: 1, high: 1.4 }, disp = { ...NORMAL, hand: 'left' }; { const d = stored?.display ?? {}; for (const [k, a, b] of [['wide', 0.8, 1.2], ['bright', 0.6, 1.6]]) if (Number.isFinite(d[k])) disp[k] = Math.min(b, Math.max(a, d[k])); if (['wide', 'thin', 'none'].includes(d.bars)) disp.bars = d.bars; if (Object.hasOwn(SHARP, d.sharp)) disp.sharp = d.sharp; if (HANDS.includes(d.hand)) disp.hand = d.hand; } touch.hand = disp.hand; touch.show(); view.bars = disp.bars; view.wide = disp.wide;
-  const bank = { amount: Number.isFinite(stored?.bank) ? stored.bank : 1000, debt: Number.isFinite(stored?.debt) ? Math.max(0, stored.debt) : 0, add(n) { this.amount += n; queueMicrotask(save); ui.bank(this.amount, n, this.debt); }, borrow(n) { this.debt += n; this.add(n); }, repay(n) { this.debt -= n; this.add(-n); } }, save = () => { try { localStorage.setItem('magpie-room', JSON.stringify({ bank: bank.amount + unplayed(), debt: bank.debt, set, display: disp })); } catch { /* ignore */ } };
+  const bank = { amount: Number.isFinite(stored?.bank) ? stored.bank : 1000, debt: Number.isFinite(stored?.debt) ? Math.max(0, stored.debt) : 0, add(n) { this.amount += n; queueMicrotask(save); ui.bank(this.amount, n, this.debt); }, borrow(n) { this.debt += n; this.add(n); }, repay(n) { this.debt -= n; this.add(-n); } }, save = () => { try { localStorage.setItem('magpie-room', JSON.stringify({ bank: bank.amount + unplayed(), debt: bank.debt, set, display: disp, controls })); } catch { /* ignore */ } };
   const unplayed = () => (bj?.phase === 'bet' ? bj.bet : 0) + (ro?.phase === 'bet' ? ro.total : 0) + (ba?.phase === 'bet' ? ba.total : 0); let bj, ro, ba; // chips down but not yet played are still yours
   const ctx = { bank, fx, hands, scene, camera, toast: (s) => ui.toast(s), caption: (n, s, d) => ui.caption(n, s, d), refresh: () => { if (!active) return; ui.panel(active, active.ui()); if (active.phase !== phase) { phase = active.phase; player.unzoom(); if (view.fit) seat(); } }, result: (g, n) => ui.result(n), dim: (v) => (house = v), tipsy: (n) => (player.tipsy = Math.max(0, Math.min(1.2, player.tipsy + n))), view: (v) => { override = v; if (active) { player.unzoom(); seat(); } } };
   await step('Dealing in the staff'); bj = new Blackjack(ctx, scene, -3.62, 0.5, Math.PI / 2); await step('Balancing the wheel'); ro = new Roulette(ctx, scene, 0.95, 3.02, Math.PI); await step('Washing the cards'); ba = new Baccarat(ctx, scene, SALON, -2.95, 0); await step('Stocking the bar'); const bar = new Bar(ctx, scene, -0.95, -2.62, 0); await step('Opening the cashier’s window'); const kiosk = new Kiosk(ctx, scene, KIOSK[0], KIOSK[1], 0); await step('Loading the reels'); const slots = [0, 1, 2, 3].map((i) => new Slot(ctx, scene, 9.63, -1.07 + i * 0.78, -Math.PI / 2, i));
@@ -135,11 +136,11 @@ async function boot() {
   addEventListener('keydown', (e) => { if (e.repeat || !started || cutting || document.querySelector('.coin-dialog[open]')) return;
     if (active === coin && !paused && e.code === 'Space' && e.target.closest?.('button') && e.target.id !== 'flip') return;
     if (e.code === 'KeyM') { mute(); return; } if (e.code === 'Escape' || e.code === 'KeyP') { e.preventDefault(); if (!paused) pause(); else if (performance.now() - pausedAt > 250) resume(); return; } if (paused) return; if (!active) {
-      if (e.code === 'KeyE') use();
-      if (e.code === 'KeyC' && !e.ctrlKey && !e.metaKey) quickCoin();
+      if (keyOf(e) === 'KeyE') use();
+      if (keyOf(e) === 'KeyC' && !e.ctrlKey && !e.metaKey) quickCoin();
       return;
     }
-    if (active === coin && e.code === 'Space') { e.preventDefault(); coin.flip(); return; } if (e.code === 'KeyQ' || e.code === 'KeyE') { leave(); return; } if (ui.key(e)) { e.preventDefault(); if (e.code === 'Space') player.keys.delete('Space'); } });
+    if (active === coin && e.code === 'Space') { e.preventDefault(); coin.flip(); return; } if (e.code === 'KeyQ' || keyOf(e) === 'KeyE') { leave(); return; } if (ui.key(e)) { e.preventDefault(); if (e.code === 'Space') player.keys.delete('Space'); } });
   const mute = (m = !audio.muted) => { audio.mute(m); ui.sound(m); };
   // Only enter a free machine from the title, lobby or walking state.
   // The dark cut skips the cross-room camera glide and cancels any walking route.
@@ -167,7 +168,7 @@ async function boot() {
   const resume = () => { if (!paused) return; paused = false; awake(true); player.keys.clear(); ui.pause(false); audio.scene('play'); if (!active && !menu) player.lock(); };
   const quit = () => { if (active && !active.ui().leave) return; if (active) leave(false); paused = false; started = false; menu = false; clearTimeout(cutting); cutting = 0; ui.veil(false); near = null; awake(false); ui.pause(false); ui.title(); audio.scene('title'); };
   ui.onPause = pause; ui.onResume = resume; ui.onQuit = quit; ui.onNext = () => audio.next(); audio.onRecord = (s) => ui.record(s); ui.record(audio.record);
-  hands.eye = () => player.eye(); player.sens = set.look; audio.vol.music = set.music; audio.vol.sfx = set.sfx; ui.settings(set, (k, v) => { set[k] = v; if (k === 'look') player.sens = v; else { audio.volume(k, v); if (audio.muted) mute(false); } save(); });
+  controlMenu(stored?.controls, save); hands.eye = () => player.eye(); player.sens = set.look; audio.vol.music = set.music; audio.vol.sfx = set.sfx; ui.settings(set, (k, v) => { set[k] = v; if (k === 'look') player.sens = v; else { audio.volume(k, v); if (audio.muted) mute(false); } save(); });
   /* Display settings show at once, even though the room stands still behind the pause menu: `peek` lets just the camera settle for a moment. */
   let peek = 0; const display = (k, v) => {
     disp[k] = v; if (k === 'hand') { touch.hand = v; touch.show(); } else if (k === 'wide') view.wide = v; else if (k === 'bars') view.bars = v; else if (k === 'bright') renderer.toneMappingExposure = 1.22 * house * v; else { pr = crisp(); aq.off = v !== 'auto'; aq.sum = aq.n = aq.try = 0; }
