@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mat, blob } from './materials.js';
 import * as T from './textures.js';
 import { live } from './light.js';
+import { cloth } from './furniture.js';
 import { TAU, seeded } from './util.js';
 
 const flat = (o) => new THREE.MeshBasicMaterial(o);
@@ -30,7 +31,7 @@ void main(){vec2 o=drops(v,9.)+drops(v+.37,17.)*.6;vec3 c=texture2D(map,v+o*vec2
   k.at(x, y, z, ry, () => {
     for (const s of [-1, 1]) { k.box(mat.walnut, 0.1, H + 0.2, 0.08, s * (W / 2 + 0.03), 0, 0.03, { r: 0.012 }); k.box(mat.walnut, W + 0.16, 0.1, 0.08, 0, s * (H / 2 + 0.04), 0.03, { r: 0.012 }); }
     for (const u of [-W / 6, W / 6]) k.box(mat.walnut, 0.03, H, 0.035, u, 0, 0.035, { r: 0.006 }); k.box(mat.walnut, W, 0.03, 0.035, 0, H * 0.2, 0.035, { r: 0.006 }); k.box(mat.walnut, W + 0.3, 0.045, 0.2, 0, -H / 2 - 0.09, 0.07, { r: 0.015 });
-    k.cyl(mat.brass, 0.016, 0.016, W + 0.95, 0, H / 2 + 0.17, 0.12, { rz: Math.PI / 2 }); for (const s of [-1, 1]) k.ball(mat.brass, 0.035, s * (W / 2 + 0.49), H / 2 + 0.17, 0.12);
+    
   });
 }
 
@@ -45,7 +46,7 @@ export function goldMagpie(k, x, y, z, ry, s = 1) {
 }
 
 export function hearth(g, k, updates, x, z, ry) {
-  const stone = (mat.marble ??= new THREE.MeshStandardMaterial({ map: T.marble(), roughness: 0.28, envMapIntensity: 0.9 })); stone.userData.tile = 0.9; stone.userData.grain = false; blob(k, x, z - 0.5, 2.1, 1.2);
+  const stone = cloth.marble; blob(k, x, z - 0.5, 2.1, 1.2);
   k.at(x, 0, z, ry, () => {
     for (const s of [-1, 1]) { k.box(stone, 0.24, 1.0, 0.3, s * 0.6, 0.5, 0.15, { r: 0.012 }); k.box(stone, 0.29, 0.1, 0.35, s * 0.6, 0.05, 0.16, { r: 0.012 }); k.box(stone, 0.28, 0.06, 0.34, s * 0.6, 0.97, 0.16, { r: 0.012 }); for (const q of [-1, 0, 1]) k.box(mat.brass, 0.012, 0.66, 0.012, s * 0.6 + q * 0.055, 0.5, 0.302, { r: 0.004 }); }
     k.box(stone, 1.44, 0.24, 0.3, 0, 1.06, 0.15, { r: 0.012 }); k.box(stone, 1.62, 0.055, 0.42, 0, 1.2, 0.2, { r: 0.016 }); k.box(stone, 1.6, 0.03, 0.72, 0, 0.03, 0.34, { r: 0.008 });
@@ -64,14 +65,6 @@ void main(){vec2 p=v*vec2(4.6,2.6);float a=n(p-vec2(0.,t*2.1))*.62+n(p*2.1-vec2(
   const at = new THREE.Vector3(x, 0.42, z - 0.42); updates.push((dt, t) => { fire.uniforms.t.value = t % 600; live.at.copy(at); live.col.set('#ff9148').multiplyScalar(1.25 + 0.28 * Math.sin(t * 7.3) * Math.sin(t * 3.1 + 1) + 0.16 * Math.sin(t * 17.7)); mat.ember.emissiveIntensity = 1.7 + 0.5 * Math.sin(t * 2.3) * Math.sin(t * 5.1); });
 }
 
-/** Two brass rings of frosted glass bars. */
-export function chandelier(k, x, z, H) {
-  k.lathe(mat.brass, [[0, 0], [0.11, -0.01], [0.12, -0.035], [0.05, -0.06], [0, -0.065]].reverse(), x, H - 0.1, z); k.cyl(mat.brass, 0.014, 0.014, 0.5, x, H - 0.38, z, { seg: 10 });
-  for (const [R, y, h, n] of [[0.5, H - 0.52, 0.12, 30], [0.31, H - 0.66, 0.12, 20]]) { for (const q of [0, h]) k.torus(mat.brass, R, 0.011, x, y - q, z, { rx: Math.PI / 2, seg: 48, seg2: 6 }); for (let i = 0; i < n; i++) { const a = (i / n) * TAU; k.cyl(mat.crystal, 0.013, 0.013, h - 0.01, x + Math.cos(a) * R, y - h / 2, z + Math.sin(a) * R, { seg: 6 }); } }
-  for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU; k.tube(mat.brass, [[0, H - 0.3, 0], [Math.cos(a) * 0.28, H - 0.4, Math.sin(a) * 0.28], [Math.cos(a) * 0.5, H - 0.52, Math.sin(a) * 0.5]], 0.007, { x, z, len: 10, seg: 6 }); k.tube(mat.brass, [[Math.cos(a) * 0.5, H - 0.64, Math.sin(a) * 0.5], [Math.cos(a) * 0.31, H - 0.66, Math.sin(a) * 0.31]], 0.006, { x, z, len: 4, seg: 6 }); }
-  k.ball(mat.crystal, 0.1, x, H - 0.74, z, { s: [1, 0.7, 1] }); k.lathe(mat.brass, [[0, 0.03], [0.03, 0.02], [0.015, -0.02], [0, -0.05]].reverse(), x, H - 0.82, z);
-}
-
 /** A tall lamp that lights the ceiling. */
 export function torchiere(k, x, z) {
   k.lathe(mat.brass, [[0.02, 1.55], [0.012, 1.5], [0.016, 1.0], [0.011, 0.95], [0.013, 0.12], [0.04, 0.05], [0.13, 0.025], [0.14, 0]], x, 0.012, z); k.lathe(mat.crystal, [[0.02, 0], [0.09, 0.035], [0.17, 0.12], [0.19, 0.15]], x, 1.55, z, { seg: 32 }); k.torus(mat.brass, 0.19, 0.006, x, 1.7, z, { rx: Math.PI / 2 }); blob(k, x, z, 0.5, 0.5);
@@ -81,10 +74,9 @@ export function torchiere(k, x, z) {
 export function luckySign(g, updates, x, y, z, ry) {
   const map = T.panel(1024, 300, (c) => {
     c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = c.lineCap = 'round'; const line = (fn, col, core) => { c.shadowColor = col; c.shadowBlur = 30; c.strokeStyle = col; c.lineWidth = 9; fn(); c.shadowBlur = 6; c.strokeStyle = core; c.lineWidth = 3; fn(); };
-    c.font = '158px Yellowtail'; line(() => c.strokeText('Try your luck', 500, 150, 760), '#22c7d6', '#dcfbff');
-    const star = (x, y, r) => { c.beginPath(); for (let i = 0; i <= 10; i++) { const a = (i / 10) * TAU - Math.PI / 2, q = i % 2 ? r * 0.42 : r; c.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } c.stroke(); }; for (const [x, y, r] of [[72, 150, 42], [944, 150, 42]]) line(() => star(x, y, r), '#ff4f86', '#ffe1ec');
+    c.font = '158px Yellowtail'; line(() => c.strokeText('Try your luck', 512, 150, 860), '#ff5a3c', '#ffd9c4');
   });
-  const m = flat({ map, transparent: true, depthWrite: false }); const s = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 0.615), m); s.position.set(x, y, z); s.rotation.y = ry; g.add(s); updates.push((dt, t) => m.color.setScalar(1.6 * (Math.sin(t * 61) * Math.sin(t * 1.7) > 0.95 ? 0.6 : 1)));
+  const m = flat({ map, transparent: true, depthWrite: false }); const s = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 0.615), m); s.position.set(x, y, z); s.rotation.y = ry; g.add(s); updates.push((dt, t) => m.color.setScalar(1.45 * (Math.sin(t * 61) * Math.sin(t * 1.7) > 0.95 ? 0.6 : 1)));
 }
 
 /** Dusty light hanging under a lampshade. */

@@ -20,7 +20,7 @@ export class Roulette {
     this.ctx = ctx; this.name = 'Roulette'; this.prompt = 'Step up to roulette'; const g = (this.group = new THREE.Group()); g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g); g.updateMatrixWorld(true);
     this.seat = { p: [0.34, 1.84, 1.42], look: [0.32, 1.157, 0.3] }; this.wheelView = { p: [-0.6, 1.74, 1.62], look: [-0.7, 1.17, 0.2], half: 0.5, say: 'left' }; this.closeView = { p: [-0.74, 1.46, 0.98], look: [-0.87, 0.94, 0.47], half: 0.36 }; this.spot = this.w([0.2, 0, 1.5]); this.focus = this.w([0, 1, 0.5]); this.fov = 65; this.half = 0.74; this.tall = { p: [0.4, 1.86, 1.05], look: [0.4, 1.02, 0.27] }; this.flat = { p: [0.42, 1.8, 1.02], look: [0.42, 1.03, 0.3] }; /* upright phones look down more steeply, so the numbers are bigger */
     this.chip = 5; this.bets = new Map(); this.phase = 'bet'; this.history = []; this.lastBets = []; this.hover = null;
-    this.build(g); const d = (this.dealer = new Character(g, { ...CAST.basil, idle: (t) => this.idle(t) })); d.root.position.set(-0.1, 0, -0.33); d.onSay = (s, n) => { ctx.caption('Basil', s, n); audio.talk(s, 0.86); };
+    this.build(g); const d = (this.dealer = new Character(g, { ...CAST.basil, idle: (t) => this.idle(t) })); d.root.position.set(-0.1, 0, -0.33); d.ledge = { y: TY, z: 0.292 }; d.onSay = (s, n) => { ctx.caption('Basil', s, n); audio.talk(s, 0.86); };
     this.idler = new Idler(this, basil(TY, WX, WZ)); this.rotor0 = 0; this.w0 = 0.35; this.rt = 0; this.tau = 1e9;
   }
   w(p) { return this.group.localToWorld(new THREE.Vector3(...p)); }

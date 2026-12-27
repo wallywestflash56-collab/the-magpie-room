@@ -19,7 +19,7 @@ export class Baccarat {
     this.ctx = ctx; this.name = 'Baccarat'; this.prompt = 'Sit down at baccarat'; const g = (this.group = new THREE.Group()); g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g); g.updateMatrixWorld(true);
     this.seat = { p: [0, 1.7, 1.46], look: [0, 1.13, 0.12] }; this.closeView = (s) => ({ p: [s * 0.2, 1.62, 1.2], look: [s * 0.3, 0.98, 0.26], half: 0.36 }); this.spot = this.w([0, 0, 1.5]); this.focus = this.w([0, 1, 0.5]); this.fov = 62; this.half = 0.84; this.tall = { p: [0, 1.86, 1.2], look: [0, 1.06, 0.2] };
     this.chip = 25; this.bets = new Map(); this.lastBets = []; this.history = []; this.cards = { P: this.newHand(), B: this.newHand() }; this.phase = 'bet'; this.shoe = []; this.discards = 0; this.build(g);
-    const d = (this.dealer = new Character(g, { ...CAST.celestine, idle: (t) => this.idle(t) })); d.root.position.set(0, 0, -0.31); d.onSay = (s, n) => { ctx.caption('Celestine', s, n); audio.talk(s, 1.12); };
+    const d = (this.dealer = new Character(g, { ...CAST.celestine, idle: (t) => this.idle(t) })); d.root.position.set(0, 0, -0.31); d.ledge = { y: TY, z: 0.28 }; d.onSay = (s, n) => { ctx.caption('Celestine', s, n); audio.talk(s, 1.12); };
     this.idler = new Idler(this, celestine(TY));
   }
   w(p) { return this.group.localToWorld(new THREE.Vector3(...p)); }

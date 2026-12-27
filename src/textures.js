@@ -19,6 +19,37 @@ function speckle(g, w, h, n, alpha, rnd, light = 255) {
   g.save(); g.fillStyle = g.createPattern(tile, 'repeat'); g.fillRect(0, 0, w, h); g.restore();
 }
 
+/** Broad oak boards with a narrow inlaid border. Draw once at room scale. */
+export function clubFloor(width = 2048, height = 1024) {
+  return panel(width, height, (g, w, h) => {
+    const rnd = seeded(1934), oak = ['#a46a45', '#a76c48', '#ae734b', '#9c6242', '#a76a44'];
+    g.fillStyle = '#663d2a';
+    g.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 44) {
+      for (let x = -Math.floor(rnd() * 300); x < w;) {
+        const length = 265 + Math.floor(140 * rnd());
+        g.fillStyle = oak[Math.floor(rnd() * oak.length)];
+        g.fillRect(x, y, length - 1, 43);
+        g.fillStyle = '#ffd49444';
+        g.fillRect(x, y, length - 1, 1);
+        for (let i = 0; i < 7; i++) {
+          const u = x + 6 + rnd() * length * 0.52, v = y + 5 + rnd() * 33;
+          const end = u + length * (0.13 + rnd() * 0.29), mid = (u + end) / 2;
+          g.fillStyle = i % 2 ? '#56291226' : '#ffcc831f';
+          g.beginPath(); g.moveTo(u, v);
+          g.quadraticCurveTo(mid, v - 3, end, v + 1);
+          g.quadraticCurveTo(mid, v + 1, u, v); g.fill();
+        }
+        x += length;
+      }
+    }
+    for (const [inset, width, color] of [[88, 21, '#542f24'], [82, 2, '#e7ad61'], [94, 2, '#e7ad61']]) {
+      g.strokeStyle = color; g.lineWidth = width;
+      g.strokeRect(inset, inset, w - 2 * inset, h - 2 * inset);
+    }
+  });
+}
+
 /** Wood with grain running along U. */
 export function wood(base, dark, seed = 1, planks = 0) {
   const W = 1024, H = 512, [c, g] = canvas(W, H), rnd = seeded(seed);
@@ -52,16 +83,29 @@ export function wood(base, dark, seed = 1, planks = 0) {
 
 /** Midnight paper: gold branches, leaves and blossom, and a magpie here and there. The pattern wraps round on every side. */
 export function wallpaper() {
-  const S = 1024, [c, g] = canvas(S, S), rnd = seeded(5); g.fillStyle = '#1a2f55'; g.fillRect(0, 0, S, S);
-  const wrap = (fn) => { for (const x of [-S, 0, S]) for (const y of [-S, 0, S]) { g.save(); g.translate(x, y); fn(); g.restore(); } };
-  wrap(() => { g.strokeStyle = 'rgba(110,150,205,.3)'; g.lineWidth = 2; for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { const x = i * 128 + (j % 2) * 64, y = j * 128; g.beginPath(); g.moveTo(x, y - 60); g.quadraticCurveTo(x + 40, y, x, y + 60); g.quadraticCurveTo(x - 40, y, x, y - 60); g.stroke(); } });
-  const leaf = (x, y, a, l, col) => { g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = col; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(l * 0.5, -l * 0.34, l, 0); g.quadraticCurveTo(l * 0.5, l * 0.34, 0, 0); g.fill(); g.strokeStyle = 'rgba(20,35,63,.55)'; g.lineWidth = 2; g.beginPath(); g.moveTo(4, 0); g.lineTo(l * 0.85, 0); g.stroke(); g.restore(); };
-  const branch = (x0, y0, flip, seed) => { const pts = []; for (let i = 0; i <= 40; i++) { const u = i / 40; pts.push([x0 + flip * Math.sin(u * TAU) * 92, y0 - u * S]); } wrap(() => {
-    const r = seeded(seed); g.lineCap = 'round'; g.strokeStyle = '#a98142'; g.lineWidth = 9; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); g.strokeStyle = '#dcb76c'; g.lineWidth = 2.5; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x - 2, y) : g.moveTo(x - 2, y))); g.stroke();
-    for (let i = 1; i < 40; i++) { const [x, y] = pts[i], s = i % 2 ? 1 : -1, a = -Math.PI / 2 + s * (0.75 + r() * 0.5), l = 46 + r() * 30; leaf(x, y, a, l, ['#2f6f74', '#3f8a86', '#c89b4d', '#245a66'][Math.floor(r() * 4)]); if (i % 7 === 3) { const bx = x + s * 74, by = y - 26; g.strokeStyle = '#a98142'; g.lineWidth = 4; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + s * 40, y, bx, by); g.stroke(); for (let k = 0; k < 6; k++) { const q = (k / 6) * TAU; g.fillStyle = '#e8d4b0'; g.beginPath(); g.ellipse(bx + Math.cos(q) * 13, by + Math.sin(q) * 13, 12, 8, q, 0, TAU); g.fill(); } g.fillStyle = '#c4632f'; g.beginPath(); g.arc(bx, by, 7, 0, TAU); g.fill(); } } }); };
-  branch(256, S, 1, 3); branch(768, S * 1.5, -1, 8);
-  wrap(() => { magpie(g, 430, 292, 104, { body: '#4d6a9c', belly: '#f0e4c8', tail: '#3aa3a6', beak: '#d8a94c' }); g.save(); g.translate(600, 800); g.scale(-1, 1); magpie(g, 0, -8, 104, { body: '#4d6a9c', belly: '#f0e4c8', tail: '#3aa3a6', beak: '#d8a94c' }); g.restore(); g.strokeStyle = '#a98142'; g.lineWidth = 6; g.beginPath(); g.moveTo(340, 385); g.quadraticCurveTo(430, 362, 520, 372); g.moveTo(690, 885); g.quadraticCurveTo(600, 862, 510, 872); g.stroke(); });
-  speckle(g, S, S, 30000, 0.1, rnd); return tex(c, { repeat: true });
+  const S = 512, [c, g] = canvas(S, S), rnd = seeded(5);
+  g.fillStyle = '#123c3d'; g.fillRect(0, 0, S, S);
+  const fan = (x, y, R) => {
+    g.save(); g.beginPath(); g.arc(x, y, R, Math.PI, TAU); g.closePath(); g.clip();
+    const gr = g.createRadialGradient(x, y, 4, x, y, R);
+    gr.addColorStop(0, '#23605a'); gr.addColorStop(1, '#123f3b');
+    g.fillStyle = gr; g.fillRect(x - R, y - R, R * 2, R);
+    g.strokeStyle = '#86703f'; g.lineWidth = 2;
+    for (const k of [0.3, 0.62, 0.94]) { g.beginPath(); g.arc(x, y, R * k, Math.PI, TAU); g.stroke(); }
+    g.lineWidth = 1.5;
+    for (let i = 1; i < 10; i++) {
+      const a = Math.PI + (i * Math.PI) / 10;
+      g.beginPath(); g.moveTo(x + Math.cos(a) * R * 0.3, y + Math.sin(a) * R * 0.3);
+      g.lineTo(x + Math.cos(a) * R * 0.9, y + Math.sin(a) * R * 0.9); g.stroke();
+    }
+    g.fillStyle = '#a5874a';
+    for (let i = 0; i < 9; i++) { const a = Math.PI + ((i + 0.5) * Math.PI) / 9; g.beginPath(); g.arc(x + Math.cos(a) * R * 0.78, y + Math.sin(a) * R * 0.78, 3.4, 0, TAU); g.fill(); }
+    g.restore();
+  };
+  const R = 64;
+  for (let row = 0; row <= 17; row++) for (let i = -1; i <= 5; i++) fan(i * R * 2 + (row % 2 ? R : 0), row * 32, R);
+  speckle(g, S, S, 9000, 0.09, rnd);
+  return tex(c, { repeat: true });
 }
 
 /** Deco carpet: sunburst fans in rows, wine and midnight with old gold. */
@@ -277,6 +321,50 @@ export function reelStrip(reel, blur) {
 
 /** Generic painted panel. */
 export function panel(w, h, paint, opts) { const [c, g] = canvas(w, h); paint(g, w, h); return tex(c, opts); }
+
+// Painted once at startup. All of the lettering and the bird share one cutout.
+export function clubSign() {
+  return panel(1536, 412, (c) => {
+    const black = '#231612', cream = '#ffe3a6', gold = '#eea33f', red = '#c73223';
+    const paint = (path, fill, width = 7, stroke = black) => {
+      const shape = new Path2D(path);
+      c.fillStyle = fill; c.fill(shape);
+      if (width) { c.strokeStyle = stroke; c.lineWidth = width; c.stroke(shape); }
+    };
+    const oval = (x, y, w, h, color, tilt = 0) => {
+      c.beginPath(); c.ellipse(x, y, w, h, tilt, 0, TAU); c.fillStyle = color; c.fill();
+    };
+    c.lineJoin = c.lineCap = 'round';
+    paint('M18 400 V330 Q18 225 148 222 Q300 220 396 184 Q768 98 1140 184 Q1236 220 1388 222 Q1518 225 1518 330 V400 Z', gold, 14);
+    paint('M39 380 V330 Q39 247 150 244 Q302 240 400 205 Q768 117 1136 205 Q1234 240 1386 244 Q1497 247 1497 330 V380 Z', '#68311e');
+    // Swept tail and white wing stripe.
+    paint('M788 178 C670 163 610 63 455 119 Q530 119 590 169 Q461 119 371 185 Q477 161 584 207 Q676 235 788 205 Z', black);
+    paint('M497 173 Q564 159 661 207 Q625 209 589 194 Z', cream, 0);
+    oval(703, 183, 92, 41, black, -0.1);
+    oval(776, 129, 91, 86, black);
+    paint('M757 186 C673 125 762 65 790 94 C828 46 879 122 847 169 Q816 220 757 186 Z', cream, 0);
+    oval(792, 123, 9, 22, black, -0.24); oval(828, 114, 8, 20, black, -0.24);
+    paint('M800 145 Q870 98 939 104 Q916 121 876 143 Q859 193 810 166 Z', gold);
+    paint('M802 144 Q843 159 885 136 Q847 178 802 144 Z', black, 3);
+    // Bowler and bow tie.
+    c.save(); c.translate(723,77); c.rotate(-0.43);
+    paint('M-57 0 Q-57 -67 0 -66 Q57 -66 57 0 Z', '#412a21', 9);
+    paint('M-57 -21 H57 V-5 H-57 Z', red, 4);
+    oval(0, 0, 86, 11, black); c.restore();
+    paint('M755 196 Q701 161 710 211 Q707 237 756 212 Q812 234 795 187 Q789 175 755 196 Z', red);
+    oval(755,204,14,14,black); oval(755,204,9,9,red);
+    // A lucky coin balanced on the wing.
+    paint('M826 195 Q912 221 962 161 Q969 141 981 153 Q995 177 965 191 Q919 229 859 220 Z', black);
+    oval(1003, 116, 50, 51, black); oval(1003, 116, 43, 44, gold);
+    oval(1008, 113, 34, 37, '#bc691f'); oval(1012, 113, 30, 33, '#ffcd56');
+    paint('M1010 91 L1015 108 L1028 113 L1015 118 L1010 135 L1005 118 L992 113 L1005 108 Z', cream, 0);
+    paint('M1076 72 l29 -17 M1080 106 l38 1 M1048 46 l12 -23', black, 10);
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '147px Yellowtail';
+    c.strokeStyle = black; c.lineWidth = 15;
+    c.strokeText('The Magpie Room', 768, 302, 1290);
+    c.fillStyle = cream; c.fillText('The Magpie Room', 768, 298, 1290);
+  });
+}
 
 export function poster(kind) {
   return panel(512, 720, (g, w, h) => {

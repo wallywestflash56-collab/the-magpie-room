@@ -156,3 +156,6 @@ export class Track {
     for (let j = 0; j < this.n; j++) this.vel[j] = (this.cur[j] - prev[j]) / dt;
   }
 }
+
+/** Outer radius of a turned shape at height y, from the profile it was turned with. */
+export const outline = (pts) => { const h = Math.max(...pts.map((p) => p[1])), f = (y) => { let r = 0; for (let i = 1; i < pts.length; i++) { const [r0, y0] = pts[i - 1], [r1, y1] = pts[i]; if (y < Math.min(y0, y1) || y > Math.max(y0, y1)) continue; r = Math.max(r, y1 === y0 ? Math.max(r0, r1) : lerp(r0, r1, (y - y0) / (y1 - y0))); } return r; }; f.h = h; return f; };

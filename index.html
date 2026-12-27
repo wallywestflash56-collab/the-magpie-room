@@ -16,15 +16,47 @@
 <div id="cap" role="status"></div><div id="toast" role="alert"></div>
 <section id="lobby" aria-label="Where to?"><h2>Where to?</h2><div id="cards"></div><p>Turn your phone sideways to walk around the room.</p></section><div id="veil"></div>
 <div id="hud"><div id="purse"><span id="bankl">Bankroll</span><strong id="bank">$0</strong><span id="inhand" hidden></span><div id="deltas"></div></div><div id="last"></div><p id="broke" hidden>You’re out of chips. Try Lucille at the cashier’s window<span class="roam">, past the baccarat table</span>.</p></div>
-<div id="side"><button id="leave" hidden>Leave<kbd>E</kbd></button><button id="snd" class="snd" aria-pressed="true">Sound on</button><button id="pauseb">Pause<kbd>Esc</kbd></button></div>
+<div id="side"><button id="coin-shortcut">Coin flip<kbd>C</kbd></button><button id="leave" hidden>Leave<kbd>E</kbd></button><button id="snd" class="snd" aria-pressed="true">Sound on</button><button id="pauseb">Pause<kbd>Esc</kbd></button></div>
 <div id="panel"></div>
+<section id="coin-dock" aria-label="Coin flip" hidden>
+  <div id="coin-readout" role="status" aria-atomic="true">
+    <strong id="coin-outcome">Heads or tails?</strong>
+    <span id="coin-label" dir="auto">Each face has a 50% chance</span>
+  </div>
+  <p id="coin-error" role="alert"></p>
+  <div class="coin-actions">
+    <button id="coin-edit">Options</button>
+    <button id="flip" class="btn pri"><span id="flip-text">Flip coin</span><kbd>Space</kbd></button>
+    <button id="coin-details" hidden>Report</button>
+  </div>
+</section>
+<dialog class="coin-dialog" id="coin-options" aria-labelledby="options-title">
+  <form id="coin-form">
+    <div class="coin-heading"><h2 id="options-title">Coin options</h2><button type="button">Cancel</button></div>
+    <p>Give each face a label or leave it blank. Both have a 50% chance.</p>
+    <label>Heads<input name="heads" dir="auto" autocomplete="off" placeholder="Optional label"></label>
+    <label>Tails<input name="tails" dir="auto" autocomplete="off" placeholder="Optional label"></label>
+    <label>Number of flips <small>1–1,000</small><input name="count" type="number" inputmode="numeric" min="1" step="1" value="1" required></label>
+    <p>For a batch, the coin shows the last flip. The report lists every result.</p>
+    <p id="options-error" role="alert"></p>
+    <div class="coin-actions"><button type="button" id="coin-clear">Reset</button><button class="btn pri" type="submit">Flip now</button></div>
+  </form>
+</dialog>
+<dialog class="coin-dialog" id="coin-report" aria-labelledby="report-title">
+  <div class="coin-heading"><h2 id="report-title">Flip report</h2><button type="button">Close</button></div>
+  <div id="report-output" tabindex="0"></div>
+  <p>The file includes both labels and all results.</p>
+  <textarea id="copy-fallback" aria-label="Result to copy" hidden readonly></textarea>
+  <p id="report-status" role="status"></p>
+  <div class="coin-actions"><button id="coin-copy">Copy result</button><button id="coin-download" class="btn pri">Download</button></div>
+</dialog>
 <main id="title">
   <h1>The Magpie Room</h1>
-  <p class="sub">Blackjack, roulette, baccarat, four slot machines, a proper bar and a cashier who takes some persuading.</p>
+  <p class="sub">Blackjack, roulette, baccarat, four slot machines, a coin flipper, a proper bar and a cashier who takes some persuading.</p>
   <p id="load">Opening up</p>
-  <button id="start" hidden>Come in</button>
+  <div class="entrances"><button id="start" hidden>Come in</button><button id="coin-start">Flip a coin</button></div>
   <dl class="byhand"><div class="roam"><dt>Tap a table</dt><dd>walk over and sit down</dd></div><div class="roam"><dt class="walkside"></dt><dd>walk</dd></div><div class="roam"><dt class="lookside"></dt><dd>look around</dd></div><div class="upright"><dt>Pick a game</dt><dd>and you’re at the table</dd></div><div><dt>Two fingers</dt><dd>zoom at a table</dd></div></dl>
-  <dl class="bykey"><div><dt>W A S D</dt><dd>walk</dd></div><div><dt>Mouse</dt><dd>look, or drag</dd></div><div><dt>E</dt><dd>sit down, get up</dd></div><div><dt>Esc</dt><dd>pause</dd></div><div><dt>M</dt><dd>sound</dd></div></dl>
+  <dl class="bykey"><div><dt>W A S D</dt><dd>walk</dd></div><div><dt>Mouse</dt><dd>look; hold the right button to walk</dd></div><div><dt>E</dt><dd>sit down, get up</dd></div><div><dt>Esc</dt><dd>pause</dd></div><div><dt>M</dt><dd>sound</dd></div></dl>
   <p class="fine">Play money only.<span class="upright"> Turn your phone sideways to walk around the room.</span></p>
 </main>
 <dialog id="pause" aria-labelledby="pauset">
