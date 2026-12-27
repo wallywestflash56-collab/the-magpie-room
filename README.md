@@ -14,7 +14,7 @@ One small room, six people who work there, and you.
 - **A bar** where every drink has its own trick, from a flaming Blue Blazer to Moroccan mint tea poured from a great height
 - **Lucille**, who might lend you money when you go broke, if you beg. She remembers what you owe.
 - Works with mouse and keyboard, or on a phone: sideways you walk around, upright you pick a game from a menu
-- Light on your machine: it runs at a steady 30 frames per second, and faster only while you walk around with a mouse
+- Light on your machine: it draws 60 frames per second, and settles for 30 on slower machines
 
 | | |
 |---|---|
