@@ -33,7 +33,7 @@ To host it yourself, use `the-magpie-room-web.zip` instead: unzip it on any web 
 | Key | Does |
 |---|---|
 | W A S D | Walk (Shift to hurry) |
-| Mouse | Look around. Click to walk to what you are looking at, or hold the right button to walk |
+| Mouse | Look around. Hold the right button to walk |
 | C | Straight to the coin flip |
 | E | Sit down, get up |
 | Space | Deal, spin, pull; hold to speed things up |
